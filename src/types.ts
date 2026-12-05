@@ -28,6 +28,7 @@ export interface ImageProvider {
 }
 export interface Student extends Omit<CareerImageInput, "image"> {
   id: string;
+  customCareer?: boolean;
   image?: string;
   result?: string;
   blob?: Blob;

@@ -10,7 +10,8 @@ export class ApiImageProvider implements ImageProvider {
       ok: false,
       error: {
         code: "API_NOT_CONNECTED",
-        message: "Chưa kết nối dịch vụ tạo ảnh AI. Vui lòng dùng chế độ demo.",
+        message:
+          "Chưa kết nối dịch vụ tạo ảnh AI. Vui lòng dùng bộ tạo thẻ minh họa.",
       },
     };
   }

@@ -80,7 +80,7 @@ export class DemoImageProvider implements ImageProvider {
       );
       ctx.restore();
       const y = photoY + photoSize + 80;
-      text(input.studentName || "Nhà khám phá nhỏ", y, 35, "#52617b");
+      text("ƯỚC MƠ CỦA EM", y, 25, "#65718b", true);
       text(
         `${career?.icon || "✨"} ${input.career}`,
         y + 75,
@@ -88,18 +88,13 @@ export class DemoImageProvider implements ImageProvider {
         "#2346a0",
         true,
       );
-      text(`${input.style} • ${input.age}`, y + 135, 25, "#596982");
-      if (input.background)
-        text(`Bối cảnh: ${input.background}`, y + 182, 24, "#596982");
-      if (input.instructions)
-        text(`Ghi chú: ${input.instructions}`, y + 223, 23, "#596982");
       ctx.fillStyle = "#ffffffbb";
       ctx.fillRect(0, height - 100, width, 100);
-      text("Ảnh demo – chưa kết nối AI", height - 58, 29, "#2346a0", true);
+      text("Thẻ minh họa từ ảnh gốc", height - 57, 28, "#2346a0", true);
       text(
-        "Ảnh demo – chưa tạo bằng AI · Giữ nguyên ảnh gốc học sinh",
-        height - 22,
-        20,
+        "Giữ nguyên khuôn mặt và trang phục của học sinh",
+        height - 23,
+        21,
         "#65718b",
       );
       return { ok: true, blob: await toBlob(canvas) };
