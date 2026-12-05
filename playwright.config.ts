@@ -6,7 +6,7 @@ export default defineConfig({
   timeout: 30000,
   use: { baseURL: "http://localhost:5173", trace: "retain-on-failure" },
   webServer: {
-    command: "npm run dev -- --port 5173 --strictPort",
+    command: "npm run dev:web",
     url: "http://localhost:5173",
     reuseExistingServer: true,
   },

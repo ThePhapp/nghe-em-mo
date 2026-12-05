@@ -77,6 +77,23 @@ const streamsStopped = (page: Page) =>
   );
 
 test.beforeEach(async ({ page }) => {
+  // Mọi kiểm thử trình duyệt chặn endpoint AI: không dùng key hoặc gọi Google thật.
+  await page.route("**/api/generate-career-image", async (route) => {
+    const image = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1080;
+      canvas.height = 1350;
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#a6c4ee";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    await route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      body: Buffer.from(image, "base64"),
+    });
+  });
   await page.goto("/");
 });
 test("Tạo, tùy chỉnh, cắt ảnh, PNG, tạo lại và xóa kết quả khi đổi đầu vào", async ({
@@ -251,7 +268,9 @@ test("Đóng trong khi đang xin quyền không để camera chạy ngầm", asy
   await page.getByRole("button", { name: "Đóng camera", exact: true }).click();
   await expect.poll(() => streamsStopped(page)).toBe(true);
 });
-test("Không tràn ngang và không gửi ảnh ra ngoài", async ({ page }) => {
+test("Không tràn ngang, frontend chỉ gửi ảnh qua máy chủ cùng nguồn", async ({
+  page,
+}) => {
   const external: string[] = [];
   page.on("request", (req) => {
     if (
@@ -386,4 +405,62 @@ test("Chỉ còn ảnh và nghề nghiệp, không hiển thị tên, độ tu�
   );
   await page.getByLabel("Chọn nghề nghiệp").selectOption("Giáo viên");
   await expect(page.locator(".preview-panel > img")).toHaveCount(0);
+});
+
+test("Thiếu API key báo cách điền .env, không tạo kết quả giả hoặc tự thử lại", async ({
+  page,
+}) => {
+  let requests = 0;
+  await page.route("**/api/generate-career-image", async (route) => {
+    requests++;
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ok: false,
+        error: {
+          code: "MISSING_API_KEY",
+          message:
+            "Chưa có API key. Điền GEMINI_API_KEY trong file .env rồi khởi động lại ứng dụng.",
+        },
+      }),
+    });
+  });
+  await ready(page);
+  await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("GEMINI_API_KEY");
+  await expect(page.locator(".preview-panel > img")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Tải tất cả dạng ZIP" }),
+  ).toBeDisabled();
+  expect(requests).toBe(1);
+});
+
+test("Gửi đúng ảnh và nghề tới máy chủ, hiện lỗi quota không rò key ở frontend", async ({
+  page,
+}) => {
+  let body = "";
+  await page.route("**/api/generate-career-image", async (route) => {
+    body = route.request().postDataBuffer()!.toString();
+    expect(route.request().headers()["x-goog-api-key"]).toBeUndefined();
+    await route.fulfill({
+      status: 429,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ok: false,
+        error: {
+          code: "GEMINI_QUOTA_EXCEEDED",
+          message: "Google đã giới hạn lượt tạo hoặc hết hạn mức thanh toán.",
+        },
+      }),
+    });
+  });
+  await ready(page);
+  await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("hạn mức thanh toán");
+  expect(body).toContain('name="image"');
+  expect(body).toContain("Bác sĩ");
+  expect(body).toContain("4:5");
+  expect(body).not.toContain("studentName");
+  expect(body).not.toContain("GEMINI_API_KEY");
 });
