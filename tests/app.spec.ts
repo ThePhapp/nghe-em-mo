@@ -1,0 +1,384 @@
+import { test, expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import JSZip from "jszip";
+
+async function photo(page: Page) {
+  const data = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 480;
+    c.height = 640;
+    const x = c.getContext("2d")!;
+    x.fillStyle = "#9bd3e8";
+    x.fillRect(0, 0, 480, 640);
+    x.fillStyle = "#efc19a";
+    x.beginPath();
+    x.arc(240, 200, 90, 0, Math.PI * 2);
+    x.fill();
+    x.fillStyle = "#3159d9";
+    x.fillRect(110, 320, 260, 320);
+    return c.toDataURL().split(",")[1];
+  });
+  return {
+    name: "hoc-sinh.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(data, "base64"),
+  };
+}
+async function ready(page: Page) {
+  await page.locator("input[type=file]").setInputFiles(await photo(page));
+  await page.getByLabel("Tên học sinh").fill("Đặng Minh Anh");
+  await page.getByRole("button", { name: "🩺 Bác sĩ", exact: true }).click();
+}
+async function fakeCamera(page: Page, error?: string, delayed = false) {
+  await page.addInitScript(
+    ({ error, delayed }) => {
+      const state = {
+        calls: 0,
+        streams: [] as MediaStream[],
+        constraints: [] as MediaStreamConstraints[],
+      };
+      Object.assign(window, { cameraTest: state });
+      Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+        configurable: true,
+        value: async (constraints: MediaStreamConstraints) => {
+          state.calls++;
+          state.constraints.push(constraints);
+          if (error) throw new DOMException("test", error);
+          const c = document.createElement("canvas");
+          c.width = 640;
+          c.height = 480;
+          const ctx = c.getContext("2d")!;
+          ctx.fillStyle = "#a0cfff";
+          ctx.fillRect(0, 0, 640, 480);
+          const stream = c.captureStream(10);
+          state.streams.push(stream);
+          if (delayed) await new Promise((r) => setTimeout(r, 600));
+          return stream;
+        },
+      });
+      Object.defineProperty(navigator.mediaDevices, "enumerateDevices", {
+        configurable: true,
+        value: async () => [
+          { kind: "videoinput", deviceId: "front", label: "Camera trước" },
+          { kind: "videoinput", deviceId: "back", label: "Camera sau" },
+        ],
+      });
+    },
+    { error, delayed },
+  );
+}
+const streamsStopped = (page: Page) =>
+  page.evaluate(() =>
+    (
+      window as unknown as { cameraTest: { streams: MediaStream[] } }
+    ).cameraTest.streams.every((s) =>
+      s.getTracks().every((t) => t.readyState === "ended"),
+    ),
+  );
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+});
+test("Tạo, tùy chỉnh, cắt ảnh, PNG, tạo lại và xóa kết quả khi đổi đầu vào", async ({
+  page,
+}) => {
+  await ready(page);
+  await page.getByRole("button", { name: "Cắt / chỉnh ảnh" }).click();
+  await page.getByRole("slider", { name: "Phóng to" }).fill("1.5");
+  await page.getByRole("button", { name: "Xoay 90°" }).click();
+  await page.getByRole("button", { name: "Ảnh gốc", exact: true }).click();
+  await page.getByRole("button", { name: "Dùng vùng cắt" }).click();
+  await page.getByText("Phiên bản trưởng thành", { exact: true }).click();
+  await page.getByRole("button", { name: "🧸 Hoạt hình", exact: true }).click();
+  await page.getByRole("button", { name: "9:16" }).click();
+  await page.getByLabel("Bối cảnh", { exact: true }).selectOption("custom");
+  await page.getByLabel("Bối cảnh riêng").fill("Bệnh viện sáng");
+  await page.getByLabel("Hướng dẫn bổ sung").fill("Tư thế đứng");
+  await page.getByRole("button", { name: "Tạo ảnh DEMO", exact: true }).click();
+  await expect(
+    page.getByRole("img", { name: "Thẻ minh họa demo nghề Bác sĩ" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Ảnh demo – chưa kết nối AI", { exact: true }),
+  ).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Tải ảnh PNG", exact: true }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("dang-minh-anh-bac-si.png");
+  const bytes = await readFile((await file.path())!);
+  expect(bytes.subarray(1, 4).toString()).toBe("PNG");
+  expect(bytes.readUInt32BE(16)).toBe(1080);
+  expect(bytes.readUInt32BE(20)).toBe(1920);
+  await page
+    .getByRole("button", { name: "Tạo lại ảnh DEMO", exact: true })
+    .click();
+  await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toBeVisible();
+  await page.locator("input[type=file]").setInputFiles(await photo(page));
+  await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Tải tất cả dạng ZIP" }),
+  ).toBeDisabled();
+});
+test("Thêm nhiều ảnh, nghề riêng, hàng đợi, bộ sưu tập và ZIP thật", async ({
+  page,
+}) => {
+  const image = await photo(page);
+  await page
+    .locator("input[type=file]")
+    .setInputFiles([image, { ...image, name: "ban-thu-hai.png" }]);
+  await page.getByRole("button", { name: "🩺 Bác sĩ", exact: true }).click();
+  await page.locator(".student-tab").nth(1).locator("button").first().click();
+  await page.getByLabel("Tìm nghề nghiệp").fill("phi cong");
+  await expect(
+    page.getByRole("button", { name: "✈️ Phi công", exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("Hoặc nhập nghề").fill("Nhà bảo tồn");
+  await page.getByRole("button", { name: "Tạo tất cả" }).click();
+  await expect(page.getByText("Đang tạo 1/2 học sinh")).toBeVisible();
+  await expect(page.getByText("2/2 thẻ ảnh đã hoàn thành")).toBeVisible();
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Tải tất cả dạng ZIP" }).click();
+  const file = await pending;
+  const zip = await JSZip.loadAsync(await readFile((await file.path())!));
+  const names = Object.keys(zip.files);
+  expect(names).toHaveLength(2);
+  expect(names.some((n) => n.includes("nha-bao-ton"))).toBeTruthy();
+  for (const name of names)
+    expect((await zip.files[name].async("uint8array"))[0]).toBe(137);
+  if (test.info().project.name === "mobile")
+    await page.getByRole("button", { name: "Mở menu" }).click();
+  await page.getByRole("button", { name: /Bộ sưu tập/ }).click();
+  await expect(page.locator(".gallery-card")).toHaveCount(2);
+  await page.reload();
+  await expect(page.getByText("0/1 thẻ ảnh đã hoàn thành")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+});
+test("Kiểm tra dữ liệu, định dạng, dung lượng và thêm/xóa học sinh", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Tạo ảnh DEMO", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Vui lòng thêm ảnh");
+  await page.locator("input[type=file]").setInputFiles({
+    name: "sai.gif",
+    mimeType: "image/gif",
+    buffer: Buffer.from("invalid"),
+  });
+  await expect(page.getByRole("alert")).toContainText("Chỉ nhận ảnh JPG");
+  await page.locator("input[type=file]").setInputFiles({
+    name: "qua-lon.png",
+    mimeType: "image/png",
+    buffer: Buffer.alloc(10 * 1024 * 1024 + 1),
+  });
+  await expect(page.getByRole("alert")).toContainText("vượt quá 10 MB");
+  await page.locator("input[type=file]").setInputFiles(await photo(page));
+  await page.getByRole("button", { name: "Tạo ảnh DEMO", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Vui lòng chọn hoặc nhập nghề",
+  );
+  await page
+    .getByRole("button", { name: "Thêm học sinh", exact: true })
+    .first()
+    .click();
+  await expect(page.locator(".student-tab")).toHaveCount(2);
+  await page
+    .getByRole("button", { name: "Xóa học sinh 2", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Xóa học sinh 1", exact: true })
+    .click();
+  await expect(
+    page.getByText("Bắt đầu với một nhà khám phá nhỏ"),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Thêm học sinh", exact: true })
+    .last()
+    .click();
+  await expect(page.locator(".student-tab")).toHaveCount(1);
+});
+test("Camera chỉ xin quyền khi bấm, chụp lại, đổi camera, dùng ảnh và dừng luồng", async ({
+  page,
+}) => {
+  await fakeCamera(page);
+  await page.reload();
+  expect(await page.evaluate(() => (window as any).cameraTest.calls)).toBe(0);
+  await page.getByRole("button", { name: "Chụp ảnh", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Chụp", exact: true }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Trước / sau" }).click();
+  await expect(
+    page.getByRole("button", { name: "Chụp", exact: true }),
+  ).toBeEnabled();
+  await page.getByLabel("Chọn camera").selectOption("back");
+  await expect(
+    page.getByRole("button", { name: "Chụp", exact: true }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Chụp", exact: true }).click();
+  await expect(page.getByAltText("Ảnh vừa chụp")).toBeVisible();
+  await page.getByRole("button", { name: "Chụp lại" }).click();
+  await page.getByRole("button", { name: "Chụp", exact: true }).click();
+  await page.getByRole("button", { name: "Dùng ảnh này" }).click();
+  await expect(page.getByText("Ảnh của em đã sẵn sàng")).toBeVisible();
+  expect(await streamsStopped(page)).toBe(true);
+  await page.getByRole("button", { name: "Chụp ảnh", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Chụp", exact: true }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Đóng camera", exact: true }).click();
+  expect(await streamsStopped(page)).toBe(true);
+  const state = await page.evaluate(() => (window as any).cameraTest);
+  expect(state.constraints.every((c: any) => c.audio === false)).toBe(true);
+});
+for (const [error, message] of [
+  ["NotAllowedError", "chưa cho phép"],
+  ["NotFoundError", "Không tìm thấy"],
+  ["NotReadableError", "đang bận"],
+])
+  test(`Camera: ${error} có hướng dẫn và vẫn tải ảnh được`, async ({
+    page,
+  }) => {
+    await fakeCamera(page, error);
+    await page.reload();
+    await page.getByRole("button", { name: "Chụp ảnh", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText(message);
+    await page
+      .getByRole("button", { name: "Đóng camera", exact: true })
+      .click();
+    await page.locator("input[type=file]").setInputFiles(await photo(page));
+    await expect(page.getByText("Ảnh của em đã sẵn sàng")).toBeVisible();
+  });
+test("Đóng trong khi đang xin quyền không để camera chạy ngầm", async ({
+  page,
+}) => {
+  await fakeCamera(page, undefined, true);
+  await page.reload();
+  await page.getByRole("button", { name: "Chụp ảnh", exact: true }).click();
+  await page.getByRole("button", { name: "Đóng camera", exact: true }).click();
+  await expect.poll(() => streamsStopped(page)).toBe(true);
+});
+test("Không tràn ngang và không gửi ảnh ra ngoài", async ({ page }) => {
+  const external: string[] = [];
+  page.on("request", (req) => {
+    if (
+      /^https?:/.test(req.url()) &&
+      !req.url().startsWith("http://localhost:5173")
+    )
+      external.push(req.url());
+  });
+  await ready(page);
+  await page.getByRole("button", { name: "Tạo ảnh DEMO", exact: true }).click();
+  await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  expect(external).toEqual([]);
+});
+
+test("Kéo thả WebP, chấp nhận JPG và báo lỗi ảnh hỏng", async ({ page }) => {
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "hong.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("khong-phai-anh"),
+    });
+  await expect(page.getByRole("alert")).toContainText("Không đọc được ảnh");
+  await page.locator(".dropzone").evaluate((element) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 100;
+    canvas.getContext("2d")!.fillRect(0, 0, 100, 100);
+    const encoded = canvas.toDataURL("image/webp").split(",")[1];
+    const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([bytes], "anh.webp", { type: "image/webp" }));
+    element.dispatchEvent(
+      new DragEvent("drop", { bubbles: true, dataTransfer: transfer }),
+    );
+  });
+  await expect(page.getByText("Ảnh của em đã sẵn sàng")).toBeVisible();
+  const jpg = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 50;
+    return c.toDataURL("image/jpeg").split(",")[1];
+  });
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "anh.jpg",
+      mimeType: "image/jpeg",
+      buffer: Buffer.from(jpg, "base64"),
+    });
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.getByRole("button", { name: "Xóa ảnh", exact: true }).click();
+  await expect(page.locator(".dropzone")).toBeVisible();
+});
+
+test("Hàng đợi tiếp tục sau học sinh thiếu ảnh, cấu hình riêng không đổi", async ({
+  page,
+}) => {
+  await page
+    .getByRole("button", { name: "Thêm học sinh", exact: true })
+    .first()
+    .click();
+  await ready(page);
+  await page.getByRole("button", { name: "Tạo tất cả" }).click();
+  await expect(page.getByText("1/2 thẻ ảnh đã hoàn thành")).toBeVisible();
+  await page.locator(".student-tab").first().locator("button").first().click();
+  await expect(page.getByRole("alert")).toContainText("Vui lòng thêm ảnh");
+  await expect(page.getByLabel("Hoặc nhập nghề")).toHaveValue("");
+  await page.locator(".student-tab").nth(1).locator("button").first().click();
+  await expect(page.getByLabel("Hoặc nhập nghề")).toHaveValue("Bác sĩ");
+  await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toBeVisible();
+});
+
+test("Camera ghi vào đúng học sinh và dừng khi rời màn hình", async ({
+  page,
+}) => {
+  await fakeCamera(page);
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Thêm học sinh", exact: true })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Chụp ảnh", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Chụp", exact: true }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Chụp", exact: true }).click();
+  await page.getByRole("button", { name: "Dùng ảnh này" }).click();
+  await expect(page.getByText("Ảnh của em đã sẵn sàng")).toBeVisible();
+  await page.locator(".student-tab").first().locator("button").first().click();
+  await expect(page.locator(".dropzone")).toBeVisible();
+  await page.getByRole("button", { name: "Chụp ảnh", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Chụp", exact: true }),
+  ).toBeEnabled();
+  await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await streamsStopped(page)).toBe(true);
+});
+
+test("Tải PNG vuông và chân dung đúng kích thước", async ({ page }) => {
+  await ready(page);
+  for (const [ratio, height] of [
+    ["1:1", 1080],
+    ["4:5", 1350],
+  ] as const) {
+    await page.getByRole("button", { name: ratio }).click();
+    await page
+      .getByRole("button", { name: "Tạo ảnh DEMO", exact: true })
+      .click();
+    await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toBeVisible();
+    const pending = page.waitForEvent("download");
+    await page
+      .getByRole("button", { name: "Tải ảnh PNG", exact: true })
+      .click();
+    const file = await pending;
+    const bytes = await readFile((await file.path())!);
+    expect(bytes.readUInt32BE(16)).toBe(1080);
+    expect(bytes.readUInt32BE(20)).toBe(height);
+  }
+});
