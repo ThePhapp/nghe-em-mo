@@ -27,8 +27,7 @@ async function photo(page: Page) {
 }
 async function ready(page: Page) {
   await page.locator("input[type=file]").setInputFiles(await photo(page));
-  await page.getByLabel("Tên học sinh").fill("Đặng Minh Anh");
-  await page.getByRole("button", { name: "🩺 Bác sĩ", exact: true }).click();
+  await page.getByLabel("Chọn nghề nghiệp").selectOption("Bác sĩ");
 }
 async function fakeCamera(page: Page, error?: string, delayed = false) {
   await page.addInitScript(
@@ -89,30 +88,25 @@ test("Tạo, tùy chỉnh, cắt ảnh, PNG, tạo lại và xóa kết quả kh
   await page.getByRole("button", { name: "Xoay 90°" }).click();
   await page.getByRole("button", { name: "Ảnh gốc", exact: true }).click();
   await page.getByRole("button", { name: "Dùng vùng cắt" }).click();
-  await page.getByText("Phiên bản trưởng thành", { exact: true }).click();
-  await page.getByRole("button", { name: "🧸 Hoạt hình", exact: true }).click();
-  await page.getByRole("button", { name: "9:16" }).click();
-  await page.getByLabel("Bối cảnh", { exact: true }).selectOption("custom");
-  await page.getByLabel("Bối cảnh riêng").fill("Bệnh viện sáng");
-  await page.getByLabel("Hướng dẫn bổ sung").fill("Tư thế đứng");
-  await page.getByRole("button", { name: "Tạo ảnh DEMO", exact: true }).click();
+  await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
   await expect(
-    page.getByRole("img", { name: "Thẻ minh họa demo nghề Bác sĩ" }),
+    page.getByRole("img", { name: "Thẻ minh họa nghề Bác sĩ" }),
   ).toBeVisible();
   await expect(
-    page.getByText("Ảnh demo – chưa kết nối AI", { exact: true }),
+    page.getByText(
+      "Thẻ minh họa từ ảnh gốc · Giữ nguyên khuôn mặt và trang phục.",
+      { exact: true },
+    ),
   ).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Tải ảnh PNG", exact: true }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe("dang-minh-anh-bac-si.png");
+  expect(file.suggestedFilename()).toBe("hoc-sinh-1-bac-si.png");
   const bytes = await readFile((await file.path())!);
   expect(bytes.subarray(1, 4).toString()).toBe("PNG");
   expect(bytes.readUInt32BE(16)).toBe(1080);
-  expect(bytes.readUInt32BE(20)).toBe(1920);
-  await page
-    .getByRole("button", { name: "Tạo lại ảnh DEMO", exact: true })
-    .click();
+  expect(bytes.readUInt32BE(20)).toBe(1350);
+  await page.getByRole("button", { name: "Tạo lại ảnh", exact: true }).click();
   await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toBeVisible();
   await page.locator("input[type=file]").setInputFiles(await photo(page));
   await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toHaveCount(0);
@@ -120,19 +114,16 @@ test("Tạo, tùy chỉnh, cắt ảnh, PNG, tạo lại và xóa kết quả kh
     page.getByRole("button", { name: "Tải tất cả dạng ZIP" }),
   ).toBeDisabled();
 });
-test("Thêm nhiều ảnh, nghề riêng, hàng đợi, bộ sưu tập và ZIP thật", async ({
-  page,
-}) => {
+test("Thêm nhiều ảnh, nghề riêng, hàng đợi và ZIP thật", async ({ page }) => {
   const image = await photo(page);
   await page
     .locator("input[type=file]")
     .setInputFiles([image, { ...image, name: "ban-thu-hai.png" }]);
-  await page.getByRole("button", { name: "🩺 Bác sĩ", exact: true }).click();
+  await page.getByLabel("Chọn nghề nghiệp").selectOption("Bác sĩ");
   await page.locator(".student-tab").nth(1).locator("button").first().click();
-  await page.getByLabel("Tìm nghề nghiệp").fill("phi cong");
-  await expect(
-    page.getByRole("button", { name: "✈️ Phi công", exact: true }),
-  ).toBeVisible();
+  await page.getByLabel("Chọn nghề nghiệp").selectOption("Phi công");
+  await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("Phi công");
+  await page.getByLabel("Chọn nghề nghiệp").selectOption("other");
   await page.getByLabel("Hoặc nhập nghề").fill("Nhà bảo tồn");
   await page.getByRole("button", { name: "Tạo tất cả" }).click();
   await expect(page.getByText("Đang tạo 1/2 học sinh")).toBeVisible();
@@ -146,10 +137,7 @@ test("Thêm nhiều ảnh, nghề riêng, hàng đợi, bộ sưu tập và ZIP 
   expect(names.some((n) => n.includes("nha-bao-ton"))).toBeTruthy();
   for (const name of names)
     expect((await zip.files[name].async("uint8array"))[0]).toBe(137);
-  if (test.info().project.name === "mobile")
-    await page.getByRole("button", { name: "Mở menu" }).click();
-  await page.getByRole("button", { name: /Bộ sưu tập/ }).click();
-  await expect(page.locator(".gallery-card")).toHaveCount(2);
+  await expect(page.locator(".student-dot.done")).toHaveCount(2);
   await page.reload();
   await expect(page.getByText("0/1 thẻ ảnh đã hoàn thành")).toBeVisible();
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
@@ -157,7 +145,7 @@ test("Thêm nhiều ảnh, nghề riêng, hàng đợi, bộ sưu tập và ZIP 
 test("Kiểm tra dữ liệu, định dạng, dung lượng và thêm/xóa học sinh", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "Tạo ảnh DEMO", exact: true }).click();
+  await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Vui lòng thêm ảnh");
   await page.locator("input[type=file]").setInputFiles({
     name: "sai.gif",
@@ -172,7 +160,7 @@ test("Kiểm tra dữ liệu, định dạng, dung lượng và thêm/xóa học
   });
   await expect(page.getByRole("alert")).toContainText("vượt quá 10 MB");
   await page.locator("input[type=file]").setInputFiles(await photo(page));
-  await page.getByRole("button", { name: "Tạo ảnh DEMO", exact: true }).click();
+  await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Vui lòng chọn hoặc nhập nghề",
   );
@@ -187,9 +175,7 @@ test("Kiểm tra dữ liệu, định dạng, dung lượng và thêm/xóa học
   await page
     .getByRole("button", { name: "Xóa học sinh 1", exact: true })
     .click();
-  await expect(
-    page.getByText("Bắt đầu với một nhà khám phá nhỏ"),
-  ).toBeVisible();
+  await expect(page.getByText("Bắt đầu với một học sinh")).toBeVisible();
   await page
     .getByRole("button", { name: "Thêm học sinh", exact: true })
     .last()
@@ -267,7 +253,7 @@ test("Không tràn ngang và không gửi ảnh ra ngoài", async ({ page }) => 
       external.push(req.url());
   });
   await ready(page);
-  await page.getByRole("button", { name: "Tạo ảnh DEMO", exact: true }).click();
+  await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
   await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toBeVisible();
   expect(
     await page.evaluate(
@@ -278,13 +264,11 @@ test("Không tràn ngang và không gửi ảnh ra ngoài", async ({ page }) => 
 });
 
 test("Kéo thả WebP, chấp nhận JPG và báo lỗi ảnh hỏng", async ({ page }) => {
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "hong.png",
-      mimeType: "image/png",
-      buffer: Buffer.from("khong-phai-anh"),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "hong.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("khong-phai-anh"),
+  });
   await expect(page.getByRole("alert")).toContainText("Không đọc được ảnh");
   await page.locator(".dropzone").evaluate((element) => {
     const canvas = document.createElement("canvas");
@@ -304,13 +288,11 @@ test("Kéo thả WebP, chấp nhận JPG và báo lỗi ảnh hỏng", async ({ 
     c.width = c.height = 50;
     return c.toDataURL("image/jpeg").split(",")[1];
   });
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "anh.jpg",
-      mimeType: "image/jpeg",
-      buffer: Buffer.from(jpg, "base64"),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "anh.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from(jpg, "base64"),
+  });
   await expect(page.getByRole("alert")).toHaveCount(0);
   await page.getByRole("button", { name: "Xóa ảnh", exact: true }).click();
   await expect(page.locator(".dropzone")).toBeVisible();
@@ -328,9 +310,9 @@ test("Hàng đợi tiếp tục sau học sinh thiếu ảnh, cấu hình riêng
   await expect(page.getByText("1/2 thẻ ảnh đã hoàn thành")).toBeVisible();
   await page.locator(".student-tab").first().locator("button").first().click();
   await expect(page.getByRole("alert")).toContainText("Vui lòng thêm ảnh");
-  await expect(page.getByLabel("Hoặc nhập nghề")).toHaveValue("");
+  await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("");
   await page.locator(".student-tab").nth(1).locator("button").first().click();
-  await expect(page.getByLabel("Hoặc nhập nghề")).toHaveValue("Bác sĩ");
+  await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("Bác sĩ");
   await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toBeVisible();
 });
 
@@ -361,24 +343,39 @@ test("Camera ghi vào đúng học sinh và dừng khi rời màn hình", async 
   expect(await streamsStopped(page)).toBe(true);
 });
 
-test("Tải PNG vuông và chân dung đúng kích thước", async ({ page }) => {
+test("Chỉ còn ảnh và nghề nghiệp, không hiển thị tên, độ tuổi hay nhãn cũ", async ({
+  page,
+}) => {
+  await expect(page.getByLabel("Tên học sinh")).toHaveCount(0);
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(page.getByLabel("Bối cảnh")).toHaveCount(0);
+  await expect(page.getByText(/demo/i)).toHaveCount(0);
+  await expect(page.getByText("Phong cách", { exact: true })).toHaveCount(0);
+  await page.evaluate(() => {
+    const labels: string[] = [];
+    Object.assign(window, { cardLabels: labels });
+    const draw = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (
+      text,
+      x,
+      y,
+      maxWidth,
+    ) {
+      labels.push(text);
+      if (maxWidth === undefined) draw.call(this, text, x, y);
+      else draw.call(this, text, x, y, maxWidth);
+    };
+  });
   await ready(page);
-  for (const [ratio, height] of [
-    ["1:1", 1080],
-    ["4:5", 1350],
-  ] as const) {
-    await page.getByRole("button", { name: ratio }).click();
-    await page
-      .getByRole("button", { name: "Tạo ảnh DEMO", exact: true })
-      .click();
-    await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toBeVisible();
-    const pending = page.waitForEvent("download");
-    await page
-      .getByRole("button", { name: "Tải ảnh PNG", exact: true })
-      .click();
-    const file = await pending;
-    const bytes = await readFile((await file.path())!);
-    expect(bytes.readUInt32BE(16)).toBe(1080);
-    expect(bytes.readUInt32BE(20)).toBe(height);
-  }
+  await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
+  await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toBeVisible();
+  const labels = await page.evaluate(
+    () => (window as any).cardLabels as string[],
+  );
+  expect(labels.some((text) => text === "Thẻ minh họa từ ảnh gốc")).toBe(true);
+  expect(labels.join(" ")).not.toMatch(
+    /demo|Tự động phù hợp|Ảnh chân thực|Nhà khám phá nhỏ/i,
+  );
+  await page.getByLabel("Chọn nghề nghiệp").selectOption("Giáo viên");
+  await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toHaveCount(0);
 });

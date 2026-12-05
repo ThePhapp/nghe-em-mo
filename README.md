@@ -1,6 +1,6 @@
 # Hóa thân Nghề nghiệp
 
-Ứng dụng tiếng Việt dành cho hoạt động khám phá nghề nghiệp trong lớp học. React + TypeScript + Vite; ảnh được xử lý bằng Canvas ngay trên thiết bị.
+Ứng dụng tiếng Việt dành cho hoạt động khám phá nghề nghiệp trong lớp học. Giao diện rút gọn theo bố cục nền xanh đậm: thêm ảnh và chọn nghề bên trái, kết quả bên phải; điện thoại chuyển thành một cột. React + TypeScript + Vite; ảnh được xử lý bằng Canvas ngay trên thiết bị.
 
 ## Chạy ứng dụng
 
@@ -25,14 +25,14 @@ Camera chỉ hoạt động trên `localhost` hoặc HTTPS. Truy cập từ đi�
 - Thêm/xóa nhiều học sinh; tải nhiều ảnh một lần, kéo thả, đổi/xóa ảnh. Kiểm tra JPG/PNG/WebP, tối đa 10 MB/ảnh và ảnh hỏng.
 - Chụp trực tiếp, chụp lại, chọn camera, đổi trước/sau; đưa ảnh vào đúng học sinh. Dừng mọi track khi đóng, dùng ảnh, chuyển sang tải ảnh, ẩn trang hoặc rời trang. Nếu yêu cầu quyền trả về sau khi đóng, luồng đó cũng được dừng ngay.
 - Cắt khung vuông, phóng to, chỉnh vị trí ngang/dọc, xoay 90° và đặt lại ảnh gốc.
-- 16 nghề có tìm kiếm không dấu, nghề riêng, mô tả gợi ý. Mỗi học sinh có tên, nghề, độ tuổi, phong cách, tỉ lệ, bối cảnh và hướng dẫn riêng.
-- Tạo ảnh riêng/tạo lại và hàng đợi “Tạo tất cả”; thông báo lỗi theo học sinh; so sánh ảnh gốc với kết quả; bộ sưu tập trong phiên.
-- Tải PNG đúng tỉ lệ 1:1 (1080×1080), 4:5 (1080×1350), 9:16 (1080×1920); ZIP chứa ảnh thật, tên tệp bỏ dấu/ký tự không hợp lệ và đánh số để tránh trùng.
-- Đổi bất kỳ thiết lập đầu vào sẽ xóa kết quả cũ để tránh tải nhầm. Giao diện đáp ứng máy tính, điện thoại và thao tác cảm ứng.
+- Danh sách chọn 16 nghề, tùy chọn “Nghề khác…” để nhập nghề riêng và mô tả gợi ý. Không cần nhập tên học sinh hay chọn độ tuổi, phong cách, tỉ lệ hoặc bối cảnh.
+- Tạo ảnh riêng/tạo lại và hàng đợi “Tạo tất cả”; thông báo lỗi theo học sinh; so sánh ảnh gốc với kết quả.
+- Tải PNG chân dung 4:5 (1080×1350) và ZIP chứa ảnh thật. Tên tệp gồm số thứ tự học sinh và nghề nghiệp, được chuẩn hóa để tránh ký tự lỗi/trùng tên.
+- Đổi ảnh, vùng cắt hoặc nghề sẽ xóa kết quả cũ để tránh tải nhầm. Giao diện hỗ trợ máy tính, điện thoại và cảm ứng.
 
-## Demo và quyền riêng tư
+## Cách tạo thẻ và quyền riêng tư
 
-`DemoImageProvider` ghép ảnh học sinh vào thẻ có tên nghề, biểu tượng và màu nền tương ứng. Không thay quần áo, khuôn mặt hay tuổi. Phong cách, độ tuổi, bối cảnh và hướng dẫn chỉ được ghi trên thẻ, chưa được diễn giải bằng AI. Kết quả và tệp PNG luôn có nhãn **“Ảnh demo – chưa kết nối AI”**, cùng chú thích **“Ảnh demo – chưa tạo bằng AI”**.
+`DemoImageProvider` vẫn là bộ tạo Canvas nội bộ, ghép ảnh học sinh vào thẻ có tên nghề, biểu tượng và màu nền tương ứng. Không thay quần áo, khuôn mặt hay tuổi. Đã bỏ nhãn “demo” khỏi giao diện và tệp PNG theo yêu cầu; kết quả ghi **“Thẻ minh họa từ ảnh gốc”** để mô tả đúng cách tạo ảnh. Các trường tuổi, tên, phong cách và bối cảnh vẫn được giữ trong interface để tương thích mô-đun tương lai nhưng không có trên giao diện và không được ghi lên thẻ.
 
 Không có API AI, khóa API, upload máy chủ, phân tích bên thứ ba hay lưu ảnh vào localStorage/IndexedDB. Dữ liệu ảnh và kết quả chỉ có trong bộ nhớ phiên trình duyệt; tải lại trang sẽ mất dữ liệu. Thư viện, biểu tượng và CSS được đóng gói nội bộ, không tải font/ảnh bên ngoài. Tệp giáo viên chủ động tải xuống được lưu theo cơ chế tải tệp của trình duyệt.
 
