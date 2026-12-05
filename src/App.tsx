@@ -580,7 +580,8 @@ export default function App() {
         <footer>
           <p>
             <ShieldCheck size={16} />
-            Ảnh chỉ được xử lý trong phiên trình duyệt, không tải lên máy chủ.
+            Khi bấm tạo, ảnh được gửi qua máy chủ đến Google AI để đổi trang
+            phục và bối cảnh. Ứng dụng không lưu ảnh lâu dài.
           </p>
           <p>
             Chỉ sử dụng ảnh học sinh khi đã được phụ huynh/người giám hộ đồng ý.
