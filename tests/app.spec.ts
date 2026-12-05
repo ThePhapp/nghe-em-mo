@@ -92,12 +92,9 @@ test("Tạo, tùy chỉnh, cắt ảnh, PNG, tạo lại và xóa kết quả kh
   await expect(
     page.getByRole("img", { name: "Thẻ minh họa nghề Bác sĩ" }),
   ).toBeVisible();
-  await expect(
-    page.getByText(
-      "Thẻ minh họa từ ảnh gốc · Giữ nguyên khuôn mặt và trang phục.",
-      { exact: true },
-    ),
-  ).toBeVisible();
+  await expect(page.locator(".preview-panel")).toHaveText("");
+  await expect(page.locator(".preview-panel > *")).toHaveCount(1);
+  await expect(page.locator(".preview-panel button")).toHaveCount(0);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Tải ảnh PNG", exact: true }).click();
   const file = await download;
@@ -107,9 +104,9 @@ test("Tạo, tùy chỉnh, cắt ảnh, PNG, tạo lại và xóa kết quả kh
   expect(bytes.readUInt32BE(16)).toBe(1080);
   expect(bytes.readUInt32BE(20)).toBe(1350);
   await page.getByRole("button", { name: "Tạo lại ảnh", exact: true }).click();
-  await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toBeVisible();
+  await expect(page.locator(".preview-panel > img")).toBeVisible();
   await page.locator("input[type=file]").setInputFiles(await photo(page));
-  await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toHaveCount(0);
+  await expect(page.locator(".preview-panel > img")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Tải tất cả dạng ZIP" }),
   ).toBeDisabled();
@@ -254,7 +251,7 @@ test("Không tràn ngang và không gửi ảnh ra ngoài", async ({ page }) => 
   });
   await ready(page);
   await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
-  await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toBeVisible();
+  await expect(page.locator(".preview-panel > img")).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -313,7 +310,7 @@ test("Hàng đợi tiếp tục sau học sinh thiếu ảnh, cấu hình riêng
   await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("");
   await page.locator(".student-tab").nth(1).locator("button").first().click();
   await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("Bác sĩ");
-  await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toBeVisible();
+  await expect(page.locator(".preview-panel > img")).toBeVisible();
 });
 
 test("Camera ghi vào đúng học sinh và dừng khi rời màn hình", async ({
@@ -368,7 +365,7 @@ test("Chỉ còn ảnh và nghề nghiệp, không hiển thị tên, độ tu�
   });
   await ready(page);
   await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
-  await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toBeVisible();
+  await expect(page.locator(".preview-panel > img")).toBeVisible();
   const labels = await page.evaluate(
     () => (window as any).cardLabels as string[],
   );
@@ -377,5 +374,5 @@ test("Chỉ còn ảnh và nghề nghiệp, không hiển thị tên, độ tu�
     /demo|Tự động phù hợp|Ảnh chân thực|Nhà khám phá nhỏ/i,
   );
   await page.getByLabel("Chọn nghề nghiệp").selectOption("Giáo viên");
-  await expect(page.getByText("Thẻ ảnh đã sẵn sàng!")).toHaveCount(0);
+  await expect(page.locator(".preview-panel > img")).toHaveCount(0);
 });

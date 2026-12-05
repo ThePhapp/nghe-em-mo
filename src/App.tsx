@@ -485,49 +485,31 @@ export default function App() {
                 )}{" "}
                 {selected.result ? "Tạo lại ảnh" : "Tạo ảnh"}
               </button>
+              {selected.result && (
+                <button
+                  className="secondary download-result"
+                  onClick={() =>
+                    download(
+                      selected.blob!,
+                      `${safeFilename(`hoc-sinh-${selectedIndex + 1}`, selected.career)}.png`,
+                    )
+                  }
+                >
+                  <Download size={18} />
+                  Tải ảnh PNG
+                </button>
+              )}
             </section>
-            <section className="preview-panel">
-              <div className="section-heading">
-                <h2>Kết quả</h2>
-                <span className="subtle-label">
-                  Học sinh {selectedIndex + 1}
-                </span>
-              </div>
+            <section
+              className={`preview-panel ${selected.result ? "has-result" : ""}`}
+              aria-label="Ảnh kết quả"
+            >
               {selected.result ? (
-                <>
-                  <p className="result-header">
-                    <CheckCircle2 size={18} />
-                    Thẻ ảnh đã sẵn sàng!
-                  </p>
-                  <div className="comparison">
-                    <figure>
-                      <div className="original-frame">
-                        <img src={selected.image} alt="Ảnh gốc để so sánh" />
-                      </div>
-                      <figcaption>Ảnh gốc</figcaption>
-                    </figure>
-                    <figure className="result-figure">
-                      <img
-                        className="result-image"
-                        src={selected.result}
-                        alt={`Thẻ minh họa nghề ${selected.career}`}
-                      />
-                      <figcaption>{selected.career}</figcaption>
-                    </figure>
-                  </div>
-                  <button
-                    className="primary full-width"
-                    onClick={() =>
-                      download(
-                        selected.blob!,
-                        `${safeFilename(`hoc-sinh-${selectedIndex + 1}`, selected.career)}.png`,
-                      )
-                    }
-                  >
-                    <Download size={18} />
-                    Tải ảnh PNG
-                  </button>
-                </>
+                <img
+                  className="result-image"
+                  src={selected.result}
+                  alt={`Thẻ minh họa nghề ${selected.career}`}
+                />
               ) : (
                 <div className="empty-preview">
                   {selected.status === "generating" ? (
@@ -543,9 +525,6 @@ export default function App() {
                   <p>Thêm ảnh và chọn nghề để bắt đầu.</p>
                 </div>
               )}
-              <p className="image-note">
-                Thẻ minh họa từ ảnh gốc · Giữ nguyên khuôn mặt và trang phục.
-              </p>
             </section>
           </div>
         ) : (

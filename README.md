@@ -26,7 +26,7 @@ Camera chỉ hoạt động trên `localhost` hoặc HTTPS. Truy cập từ đi�
 - Chụp trực tiếp, chụp lại, chọn camera, đổi trước/sau; đưa ảnh vào đúng học sinh. Dừng mọi track khi đóng, dùng ảnh, chuyển sang tải ảnh, ẩn trang hoặc rời trang. Nếu yêu cầu quyền trả về sau khi đóng, luồng đó cũng được dừng ngay.
 - Cắt khung vuông, phóng to, chỉnh vị trí ngang/dọc, xoay 90° và đặt lại ảnh gốc.
 - Danh sách chọn 16 nghề, tùy chọn “Nghề khác…” để nhập nghề riêng và mô tả gợi ý. Không cần nhập tên học sinh hay chọn độ tuổi, phong cách, tỉ lệ hoặc bối cảnh.
-- Tạo ảnh riêng/tạo lại và hàng đợi “Tạo tất cả”; thông báo lỗi theo học sinh; so sánh ảnh gốc với kết quả.
+- Tạo ảnh riêng/tạo lại và hàng đợi “Tạo tất cả”; thông báo lỗi theo học sinh; khung xem chỉ hiển thị ảnh kết quả, nút tải PNG đặt cùng khu vực thao tác bên trái.
 - Tải PNG chân dung 4:5 (1080×1350) và ZIP chứa ảnh thật. Tên tệp gồm số thứ tự học sinh và nghề nghiệp, được chuẩn hóa để tránh ký tự lỗi/trùng tên.
 - Đổi ảnh, vùng cắt hoặc nghề sẽ xóa kết quả cũ để tránh tải nhầm. Giao diện hỗ trợ máy tính, điện thoại và cảm ứng.
 
