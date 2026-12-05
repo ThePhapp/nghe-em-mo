@@ -511,18 +511,20 @@ export default function App() {
                   alt={`Thẻ minh họa nghề ${selected.career}`}
                 />
               ) : (
-                <div className="empty-preview">
+                <div
+                  className="empty-preview"
+                  role="status"
+                  aria-label={
+                    selected.status === "generating"
+                      ? "Đang tạo ảnh"
+                      : "Chưa có ảnh kết quả"
+                  }
+                >
                   {selected.status === "generating" ? (
                     <LoaderCircle size={44} className="spin" />
                   ) : (
                     <ImagePlus size={52} strokeWidth={1.3} />
                   )}
-                  <h3>
-                    {selected.status === "generating"
-                      ? "Đang tạo thẻ ảnh…"
-                      : "Ước mơ của em sẽ xuất hiện ở đây"}
-                  </h3>
-                  <p>Thêm ảnh và chọn nghề để bắt đầu.</p>
                 </div>
               )}
             </section>

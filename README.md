@@ -32,7 +32,7 @@ Camera chỉ hoạt động trên `localhost` hoặc HTTPS. Truy cập từ đi�
 
 ## Cách tạo thẻ và quyền riêng tư
 
-`DemoImageProvider` vẫn là bộ tạo Canvas nội bộ, ghép ảnh học sinh vào thẻ có tên nghề, biểu tượng và màu nền tương ứng. Không thay quần áo, khuôn mặt hay tuổi. Đã bỏ nhãn “demo” khỏi giao diện và tệp PNG theo yêu cầu; kết quả ghi **“Thẻ minh họa từ ảnh gốc”** để mô tả đúng cách tạo ảnh. Các trường tuổi, tên, phong cách và bối cảnh vẫn được giữ trong interface để tương thích mô-đun tương lai nhưng không có trên giao diện và không được ghi lên thẻ.
+`DemoImageProvider` vẫn là bộ tạo Canvas nội bộ, ghép ảnh học sinh vào thẻ có tên nghề, biểu tượng và màu nền tương ứng. Không thay quần áo, khuôn mặt hay tuổi. Đã bỏ nhãn “demo” khỏi giao diện và tệp PNG theo yêu cầu; ảnh kết quả không có chữ, phủ kín khung bên phải và chỉ giữ viền màu theo nghề. Ảnh vẫn là ảnh gốc đã căn chỉnh, không được hóa thân bằng AI. Các trường tuổi, tên, phong cách và bối cảnh vẫn được giữ trong interface để tương thích mô-đun tương lai nhưng không có trên giao diện và không được ghi lên thẻ.
 
 Không có API AI, khóa API, upload máy chủ, phân tích bên thứ ba hay lưu ảnh vào localStorage/IndexedDB. Dữ liệu ảnh và kết quả chỉ có trong bộ nhớ phiên trình duyệt; tải lại trang sẽ mất dữ liệu. Thư viện, biểu tượng và CSS được đóng gói nội bộ, không tải font/ảnh bên ngoài. Tệp giáo viên chủ động tải xuống được lưu theo cơ chế tải tệp của trình duyệt.
 

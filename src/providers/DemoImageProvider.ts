@@ -22,81 +22,25 @@ export class DemoImageProvider implements ImageProvider {
       bg.addColorStop(1, "#fff9e7");
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, width, height);
-      ctx.fillStyle = "#ffffff88";
-      for (let i = 0; i < 9; i++) {
-        ctx.beginPath();
-        ctx.arc(
-          (i * 317) % width,
-          (i * 233) % height,
-          45 + i * 10,
-          0,
-          Math.PI * 2,
-        );
-        ctx.fill();
-      }
-      const text = (
-        value: string,
-        y: number,
-        size: number,
-        color: string,
-        bold = false,
-      ) => {
-        ctx.fillStyle = color;
-        ctx.textAlign = "center";
-        ctx.font = `${bold ? "700" : "400"} ${size}px Arial`;
-        const lines = value.split("\n");
-        lines.forEach((line, i) =>
-          ctx.fillText(line, width / 2, y + i * size * 1.4, width - 120),
-        );
-      };
-      text("HÓA THÂN NGHỀ NGHIỆP", 85, 25, "#3454a2", true);
-      text("Ước mơ hôm nay, tương lai ngày mai", 130, 24, "#65718b");
-      const photoSize = Math.min(760, height - 620);
-      const photoY = 185;
-      ctx.save();
-      ctx.shadowColor = "#273b5c25";
-      ctx.shadowBlur = 35;
-      ctx.fillStyle = "white";
-      ctx.beginPath();
-      ctx.roundRect(
-        (width - photoSize) / 2 - 18,
-        photoY - 18,
-        photoSize + 36,
-        photoSize + 36,
-        30,
-      );
-      ctx.fill();
-      ctx.restore();
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect((width - photoSize) / 2, photoY, photoSize, photoSize, 18);
-      ctx.clip();
+      const photo = await cropImage(input.image, input.crop, width);
+      // Phủ kín khung, giữ đúng tỉ lệ ảnh; chỉ giữ viền màu theo nghề, không vẽ chữ.
+      const scale = Math.max(width / photo.width, height / photo.height);
+      const sourceWidth = width / scale;
+      const sourceHeight = height / scale;
       ctx.drawImage(
-        await cropImage(input.image, input.crop),
-        (width - photoSize) / 2,
-        photoY,
-        photoSize,
-        photoSize,
+        photo,
+        (photo.width - sourceWidth) / 2,
+        (photo.height - sourceHeight) / 2,
+        sourceWidth,
+        sourceHeight,
+        0,
+        0,
+        width,
+        height,
       );
-      ctx.restore();
-      const y = photoY + photoSize + 80;
-      text("ƯỚC MƠ CỦA EM", y, 25, "#65718b", true);
-      text(
-        `${career?.icon || "✨"} ${input.career}`,
-        y + 75,
-        59,
-        "#2346a0",
-        true,
-      );
-      ctx.fillStyle = "#ffffffbb";
-      ctx.fillRect(0, height - 100, width, 100);
-      text("Thẻ minh họa từ ảnh gốc", height - 57, 28, "#2346a0", true);
-      text(
-        "Giữ nguyên khuôn mặt và trang phục của học sinh",
-        height - 23,
-        21,
-        "#65718b",
-      );
+      ctx.strokeStyle = bg;
+      ctx.lineWidth = 16;
+      ctx.strokeRect(0, 0, width, height);
       return { ok: true, blob: await toBlob(canvas) };
     } catch (error) {
       return {

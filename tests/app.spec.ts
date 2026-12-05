@@ -95,6 +95,17 @@ test("Tạo, tùy chỉnh, cắt ảnh, PNG, tạo lại và xóa kết quả kh
   await expect(page.locator(".preview-panel")).toHaveText("");
   await expect(page.locator(".preview-panel > *")).toHaveCount(1);
   await expect(page.locator(".preview-panel button")).toHaveCount(0);
+  const coverage = await page.locator(".preview-panel").evaluate((panel) => {
+    const frame = panel.getBoundingClientRect();
+    const image = panel.querySelector("img")!.getBoundingClientRect();
+    return {
+      width: Math.abs(frame.width - image.width),
+      height: Math.abs(frame.height - image.height),
+    };
+  });
+  expect(coverage.width).toBeLessThan(1);
+  expect(coverage.height).toBeLessThan(1);
+
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Tải ảnh PNG", exact: true }).click();
   const file = await download;
@@ -369,7 +380,7 @@ test("Chỉ còn ảnh và nghề nghiệp, không hiển thị tên, độ tu�
   const labels = await page.evaluate(
     () => (window as any).cardLabels as string[],
   );
-  expect(labels.some((text) => text === "Thẻ minh họa từ ảnh gốc")).toBe(true);
+  expect(labels).toEqual([]);
   expect(labels.join(" ")).not.toMatch(
     /demo|Tự động phù hợp|Ảnh chân thực|Nhà khám phá nhỏ/i,
   );
