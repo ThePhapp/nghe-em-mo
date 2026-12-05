@@ -1,0 +1,7 @@
+interface:
+  display_name: "Commit"
+  short_description: "Review and create coherent local Git commits"
+  default_prompt: "Use $commit to review this task and create coherent local commits."
+
+policy:
+  allow_implicit_invocation: false
