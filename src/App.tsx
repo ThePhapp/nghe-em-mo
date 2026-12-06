@@ -400,7 +400,7 @@ export default function App() {
       />
       <header className="page-header">
         <div className="brand-mark">
-          <Sparkles size={24} />
+          <img src="/classroom-logo.svg" alt="Lớp học vui nhộn" width={48} height={48} />
         </div>
         <div className="brand-copy">
           <h1>Hóa thân Nghề nghiệp</h1>

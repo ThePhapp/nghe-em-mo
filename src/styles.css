@@ -78,12 +78,18 @@ input::placeholder {
 .brand-mark {
   width: 48px;
   height: 48px;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   border-radius: 13px;
-  background: #f6ce681a;
-  color: #f6ce68;
-  border: 1px solid #f6ce6830;
+  background: #fff2cf;
+  box-shadow: 0 3px 12px #00000014;
+}
+.brand-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
 }
 .page-header h1 {
   font-size: clamp(23px, 2.4vw, 30px);
