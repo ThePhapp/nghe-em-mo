@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-export const WAVESPEED_MODEL = "wavespeed-ai/flux-2-klein-9b/edit";
+export const WAVESPEED_MODEL = "wavespeed-ai/flux-2-pro/edit";
 export const WAVESPEED_BASE = "https://api.wavespeed.ai/api/v3";
 const invalid = () =>
   Object.assign(new Error("Invalid provider response"), {

@@ -53,7 +53,7 @@ export function readConfig(env = process.env) {
   const model = env.AI_MODEL || WAVESPEED_MODEL;
   if (model !== WAVESPEED_MODEL)
     throw new Error("AI_MODEL phải là " + WAVESPEED_MODEL);
-  const unitPrice = Number(env.AI_UNIT_PRICE_USD || "0.016");
+  const unitPrice = Number(env.AI_UNIT_PRICE_USD || "0.06");
   if (unitPrice !== null && (!Number.isFinite(unitPrice) || unitPrice < 0))
     throw new Error("AI_UNIT_PRICE_USD không hợp lệ.");
   const priceUnit = "image";
