@@ -518,7 +518,16 @@ export default function App() {
                 )}
               </fieldset>
               {!!selected.warnings?.length && (
-                <p className="quality-note">{selected.warnings.join(" ")}</p>
+                <details className="quality-note">
+                  <summary>
+                    Gợi ý để ảnh rõ hơn ({selected.warnings.length})
+                  </summary>
+                  <ul>
+                    {selected.warnings.map((warning) => (
+                      <li key={warning}>{warning}</li>
+                    ))}
+                  </ul>
+                </details>
               )}
               <label className="consent-field">
                 <input
@@ -551,7 +560,7 @@ export default function App() {
                 <p className="generation-info">
                   {selected.metadata.isMock
                     ? "Ảnh mô phỏng (MOCK)"
-                    : "WaveSpeed AI · FLUX.2 Klein 4B Edit"}{" "}
+                    : "Đã tạo ảnh AI"}{" "}
                   ·{" "}
                   {(selected.metadata.elapsedMs / 1000).toLocaleString("vi-VN")}{" "}
                   giây · Ước tính{" "}
