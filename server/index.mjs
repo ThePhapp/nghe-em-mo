@@ -4,11 +4,11 @@ import { createApp } from "./app.mjs";
 const config = readConfig();
 const server = createApp(config).listen(config.port, config.host, () => {
   console.log(
-    `Máy chủ AI: http://${config.host}:${config.port} · ${config.model} · ${config.imageSize}`,
+    `Máy chủ AI: http://${config.host}:${config.port} · ${config.provider} · ${config.model}`,
   );
-  if (!config.apiKey)
+  if (config.provider !== "mock" && !config.apiKey)
     console.log(
-      "Chưa có API key. Điền GEMINI_API_KEY trong .env rồi khởi động lại.",
+      "Chưa có API key. Điền khóa của nhà cung cấp trong .env hoặc chọn AI_PROVIDER=mock.",
     );
 });
 server.requestTimeout = config.timeoutMs + 30000;

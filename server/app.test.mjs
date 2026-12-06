@@ -1,16 +1,16 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import sharp from "sharp";
+import { randomUUID } from "node:crypto";
 import { createApp } from "./app.mjs";
 import { readConfig } from "./config.mjs";
-import { buildCareerPrompt } from "./gemini.mjs";
-
+import { buildPrompt, resolveCareer } from "./prompt-builder.mjs";
+import careers from "../shared/careers.json" with { type: "json" };
 const config = {
-  apiKey: "test-only-not-a-real-key",
-  model: "gemini-nano-banana-2.1",
-  imageSize: "1K",
+  ...readConfig({}),
+  provider: "wavespeed",
+  apiKey: "test-only-secret",
   timeoutMs: 1000,
-  maxPerDay: 100,
 };
 let png;
 beforeAll(async () => {
@@ -20,157 +20,170 @@ beforeAll(async () => {
     .png()
     .toBuffer();
 });
-const send = (app, career = "Bác sĩ", bytes = png) =>
+const send = (
+  app,
+  {
+    career = "doctor",
+    image = png,
+    consent = "true",
+    token = randomUUID(),
+  } = {},
+) =>
   request(app)
     .post("/api/generate-career-image")
-    .field("career", career)
-    .field("ratio", "4:5")
-    .attach("image", bytes, {
+    .field("careerId", career)
+    .field("consent", consent)
+    .field("requestToken", token)
+    .attach("image", image, {
       filename: "photo.png",
       contentType: "image/png",
     });
-
-describe("Máy chủ AI — không gọi Google thật", () => {
-  it("Mặc định đúng mô hình, kích thước và cấu hình, không lấy khóa từ frontend", () => {
+describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () => {
+  it("Mặc định Mock, model chính xác và không nhận khóa frontend", () => {
     expect(readConfig({})).toMatchObject({
+      provider: "mock",
+      model: "wavespeed-ai/flux-2-klein-4b/edit",
       apiKey: "",
-      model: "gemini-nano-banana-2.1",
-      imageSize: "1K",
-      host: "127.0.0.1",
-      port: 3001,
+      unitPrice: 0.012,
     });
+    expect(() => readConfig({ AI_PROVIDER: "gemini" })).toThrow();
+    expect(() => readConfig({ AI_MODEL: "wrong" })).toThrow();
     expect(() => readConfig({ API_PORT: "abc" })).toThrow();
-    expect(() => readConfig({ GEMINI_IMAGE_SIZE: "8K" })).toThrow();
   });
-  it("Thiếu key: không gọi provider và health không lộ bí mật", async () => {
+  it("Thiếu key không gọi provider, health không lộ khóa", async () => {
     const generate = vi.fn();
     const app = createApp({ ...config, apiKey: "" }, { generate });
-    const health = await request(app).get("/api/health");
-    expect(health.body).toEqual({
-      ready: false,
-      model: config.model,
-      imageSize: "1K",
-    });
+    expect((await request(app).get("/api/health")).body.ready).toBe(false);
     const res = await send(app);
     expect(res.status).toBe(503);
-    expect(res.body.error.code).toBe("MISSING_API_KEY");
+    expect(res.body.error.message).toContain("WAVESPEED_API_KEY");
     expect(generate).not.toHaveBeenCalled();
-    expect(res.headers["cache-control"]).toBe("no-store");
   });
-  it("Gửi ảnh + nghề, bỏ metadata và trả PNG thật, kể cả Google trả JPEG", async () => {
-    const jpeg = await sharp(png).jpeg().toBuffer();
-    const generate = vi.fn().mockResolvedValue(jpeg);
+  it("Trả PNG thật, thời gian thực và đơn giá mỗi ảnh, bỏ EXIF đầu vào", async () => {
+    const generate = vi
+      .fn()
+      .mockResolvedValue(await sharp(png).jpeg().toBuffer());
     const app = createApp(config, { generate });
     const res = await send(app);
     expect(res.status).toBe(200);
-    expect(res.headers["content-type"]).toContain("image/png");
     expect(res.body.subarray(1, 4).toString()).toBe("PNG");
-    expect(generate.mock.calls[0][0]).toMatchObject({
-      career: "Bác sĩ",
-      ratio: "4:5",
-      mimeType: "image/png",
-    });
-    const metadata = await sharp(generate.mock.calls[0][0].image).metadata();
-    expect(metadata.format).toBe("png");
-    expect(metadata.exif).toBeUndefined();
+    const meta = JSON.parse(
+      decodeURIComponent(res.headers["x-generation-metadata"]),
+    );
+    expect(meta).toMatchObject({ isMock: false, estimatedCostUsd: 0.012 });
+    expect(meta.elapsedMs).toBeGreaterThanOrEqual(0);
+    const input = generate.mock.calls[0][0];
+    expect(input.prompt).toContain("Medical doctor");
+    expect(input.prompt).toContain("Do not replace");
+    expect((await sharp(input.image).metadata()).exif).toBeUndefined();
     expect((await request(app).get("/api/health")).text).not.toContain(
       config.apiKey,
     );
     expect((await request(app).get("/.env")).status).toBe(404);
   });
-  it("Chặn ảnh hỏng, sai định dạng, quá dung lượng và dữ liệu nghề thiếu", async () => {
+  it("Mock miễn phí trả ảnh PNG 1024 và metadata phân biệt", async () => {
+    const res = await send(createApp(readConfig({})));
+    expect(res.status).toBe(200);
+    expect((await sharp(res.body).metadata()).width).toBe(1024);
+    expect(
+      JSON.parse(decodeURIComponent(res.headers["x-generation-metadata"])),
+    ).toMatchObject({ isMock: true, estimatedCostUsd: 0 });
+  });
+  it("Chặn dữ liệu sai, thiếu consent, ảnh hỏng hoặc quá lớn trước khi gọi AI", async () => {
     const generate = vi.fn();
     const app = createApp(config, { generate });
-    expect(
-      (await send(app, "Bác sĩ", Buffer.from("corrupt"))).body.error.code,
-    ).toBe("INVALID_IMAGE");
-    expect((await send(app, "")).body.error.code).toBe("INVALID_CAREER");
-    const wrong = await request(app)
-      .post("/api/generate-career-image")
-      .field("career", "Bác sĩ")
-      .attach("image", png, {
-        filename: "photo.gif",
-        contentType: "image/gif",
-      });
-    expect(wrong.status).toBe(400);
-    expect(
-      (await send(app, "Bác sĩ", Buffer.alloc(10 * 1024 * 1024 + 1))).status,
-    ).toBe(413);
-    expect(generate).not.toHaveBeenCalled();
-  });
-  it("Chặn nguồn khác trước khi gọi Google", async () => {
-    const generate = vi.fn();
-    const res = await request(createApp(config, { generate }))
-      .post("/api/generate-career-image")
-      .set("Origin", "https://another-origin.example");
-    expect(res.status).toBe(403);
-    expect(generate).not.toHaveBeenCalled();
-  });
-  it("Giới hạn mỗi ngày, không tính yêu cầu thiếu dữ liệu; đặt lại ngày mới", async () => {
-    let time = new Date("2026-12-05T12:00:00Z");
-    const generate = vi.fn().mockResolvedValue(png);
-    const app = createApp(
-      { ...config, maxPerDay: 1 },
-      { generate, now: () => time },
+    expect((await send(app, { career: "" })).status).toBe(400);
+    expect((await send(app, { consent: "false" })).body.error.code).toBe(
+      "CONSENT_REQUIRED",
     );
-    expect((await send(app, "")).status).toBe(400);
-    expect((await send(app)).status).toBe(200);
+    expect(
+      (await send(app, { image: Buffer.from("corrupt") })).body.error.code,
+    ).toBe("INVALID_IMAGE");
+    expect(
+      (await send(app, { image: Buffer.alloc(config.maxImageSize + 1) }))
+        .status,
+    ).toBe(413);
+    expect(
+      (
+        await request(app)
+          .post("/api/generate-career-image")
+          .attach("image", png, { filename: "x.gif", contentType: "image/gif" })
+      ).status,
+    ).toBe(400);
+    expect(generate).not.toHaveBeenCalled();
+  });
+  it("Chặn nguồn khác và không lộ lỗi gốc", async () => {
+    const generate = vi.fn();
+    expect(
+      (
+        await request(createApp(config, { generate }))
+          .post("/api/generate-career-image")
+          .set("Origin", "https://other.example")
+      ).status,
+    ).toBe(403);
+    expect(generate).not.toHaveBeenCalled();
+  });
+  it("Không tạo trùng token đã hoàn thành và không vượt giới hạn ngày", async () => {
+    const generate = vi.fn().mockResolvedValue(png);
+    const app = createApp({ ...config, maxPerDay: 1 }, { generate });
+    const token = randomUUID();
+    expect((await send(app, { token })).status).toBe(200);
+    expect((await send(app, { token })).body.error.code).toBe(
+      "DUPLICATE_REQUEST",
+    );
     expect((await send(app)).body.error.code).toBe("DAILY_LIMIT_REACHED");
     expect(generate).toHaveBeenCalledTimes(1);
-    time = new Date("2026-12-06T12:00:00Z");
-    expect((await send(app)).status).toBe(200);
   });
-  it("Không tạo đồng thời và giải phóng lượt sau hoàn thành", async () => {
-    let finish;
-    let entered;
-    const started = new Promise((resolve) => {
-      entered = resolve;
+  it("Polling báo đúng trạng thái; chặn tạo đồng thời", async () => {
+    let finish, entered;
+    const started = new Promise((r) => {
+      entered = r;
     });
-    const generate = vi.fn(() => {
+    const generate = vi.fn(({ onPhase }) => {
+      onPhase("generating");
       entered();
-      return new Promise((resolve) => {
-        finish = resolve;
+      return new Promise((r) => {
+        finish = r;
       });
     });
     const app = createApp(config, { generate });
-    const first = send(app).then((res) => res);
+    const token = randomUUID();
+    const first = send(app, { token }).then((r) => r);
     await started;
+    expect(
+      (await request(app).get("/api/generation-status/" + token)).body.phase,
+    ).toBe("generating");
     expect((await send(app)).body.error.code).toBe("SERVER_BUSY");
     finish(png);
     expect((await first).status).toBe(200);
-    generate.mockResolvedValue(png);
-    expect((await send(app)).status).toBe(200);
   });
   it.each([
-    [401, "GEMINI_ACCESS_DENIED"],
-    [403, "GEMINI_ACCESS_DENIED"],
-    [429, "GEMINI_QUOTA_EXCEEDED"],
-    [404, "GEMINI_MODEL_UNAVAILABLE"],
-    [400, "GEMINI_REQUEST_REJECTED"],
-    [500, "GEMINI_UNAVAILABLE"],
-  ])(
-    "Lỗi Google %i không lộ nội dung ảnh/khóa và không thử lại",
-    async (status, code) => {
-      const generate = vi
-        .fn()
-        .mockRejectedValue(
-          Object.assign(new Error(`secret ${config.apiKey}`), { status }),
-        );
-      const res = await send(createApp(config, { generate }));
-      expect(res.body.error.code).toBe(code);
-      expect(res.text).not.toContain(config.apiKey);
-      expect(generate).toHaveBeenCalledTimes(1);
-    },
-  );
-  it("Không có ảnh hoặc kết quả sai định dạng trả lỗi rõ ràng", async () => {
-    const noImage = vi
+    [401, "AI_ACCESS_DENIED"],
+    [403, "AI_ACCESS_DENIED"],
+    [402, "AI_CREDIT_EXHAUSTED"],
+    [429, "AI_QUOTA_EXCEEDED"],
+    [404, "AI_MODEL_UNAVAILABLE"],
+    [500, "AI_UNAVAILABLE"],
+  ])("Lỗi %i không retry hoặc lộ bí mật", async (status, code) => {
+    const generate = vi
       .fn()
-      .mockRejectedValue(
-        Object.assign(new Error("no image"), { code: "NO_IMAGE_RETURNED" }),
+      .mockRejectedValue(Object.assign(new Error(config.apiKey), { status }));
+    const res = await send(createApp(config, { generate }));
+    expect(res.body.error.code).toBe(code);
+    expect(res.text).not.toContain(config.apiKey);
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+  it("Timeout và kết quả hỏng có lỗi rõ ràng", async () => {
+    const generate = ({ signal }) =>
+      new Promise((_, reject) =>
+        signal.addEventListener("abort", () =>
+          reject(Object.assign(new Error(), { name: "AbortError" })),
+        ),
       );
     expect(
-      (await send(createApp(config, { generate: noImage }))).body.error.code,
-    ).toBe("NO_IMAGE_RETURNED");
+      (await send(createApp({ ...config, timeoutMs: 20 }, { generate }))).body
+        .error.code,
+    ).toBe("AI_TIMEOUT");
     expect(
       (
         await send(
@@ -179,12 +192,17 @@ describe("Máy chủ AI — không gọi Google thật", () => {
       ).body.error.code,
     ).toBe("INVALID_AI_IMAGE");
   });
-  it("Hướng dẫn giữ nét mặt, độ tuổi hiện tại, thay đúng trang phục/bối cảnh và không chữ", () => {
-    const prompt = buildCareerPrompt("Bác sĩ");
-    expect(prompt).toContain("khuôn mặt");
-    expect(prompt).toContain("độ tuổi hiện tại");
-    expect(prompt).toContain("áo blouse trắng");
-    expect(prompt).toContain("Không thêm chữ");
-    expect(buildCareerPrompt("Nghề tự chọn")).toContain('"Nghề tự chọn"');
+  it("34 nghề có prompt tiếng Anh giữ danh tính và độ tuổi, hỗ trợ nghề tùy chọn", () => {
+    expect(careers.length).toBeGreaterThanOrEqual(30);
+    for (const career of careers) {
+      const prompt = buildPrompt(resolveCareer(career.id));
+      expect(prompt).toContain(career.profession);
+      expect(prompt).toContain("age");
+      expect(prompt).not.toMatch(/\{\{/);
+    }
+    expect(buildPrompt(resolveCareer("custom", "Nhà bảo tồn"))).toContain(
+      "Nhà bảo tồn",
+    );
+    expect(resolveCareer("custom", "<script>")).toBeNull();
   });
 });

@@ -6,3 +6,4 @@ playwright-report/
 !.env.example
 *.log
 *.tsbuildinfo
+public/vision/wasm/
