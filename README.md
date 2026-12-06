@@ -4,6 +4,8 @@
 
 ## Chạy dự án
 
+Nhạc chờ: `public/media/loading-music.mp4` là bản sao tệp nhạc được cung cấp. Khi bấm tạo ảnh, ứng dụng tự phát phần âm thanh, lặp ở mức âm lượng 35% trong lúc xử lý và dừng/đặt lại ngay khi có kết quả hoặc lỗi. Có nút tắt/phát nhạc trong lúc chờ; lựa chọn tắt được giữ trong phiên trang. Trình duyệt chặn tự phát có thể cần bấm **Phát nhạc chờ**. Nhạc tạm dừng khi ẩn trang và dừng khi rời trang; hàng đợi phát riêng cho từng ảnh, không cần API âm nhạc.
+
 Chọn nghề bằng thẻ màu và biểu tượng: 6 gợi ý nhanh, cửa sổ khám phá đủ 34 nghề, tìm kiếm có/không dấu, lọc theo nhóm và nhập nghề riêng. Chọn nghề chỉ cập nhật cấu hình học sinh; chỉ bấm tạo ảnh mới gọi AI. Không có checkbox trên máy tính hoặc trang gửi ảnh từ điện thoại; mã giáo viên vẫn bắt buộc ở backend.
 
 Cần Node.js 22.12+ và npm.

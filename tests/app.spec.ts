@@ -911,3 +911,102 @@ test("Thẻ nghề sinh động: chọn nhanh, tìm không dấu, lọc nhóm, n
     ),
   ).toBe(true);
 });
+
+test("Tệp nhạc chờ MP4 đọc được trên trình duyệt", async ({ page }) => {
+  const duration = await page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const audio = new Audio("/media/loading-music.mp4");
+        const timer = setTimeout(() => {
+          audio.removeAttribute("src");
+          audio.load();
+          reject(new Error("Media timeout"));
+        }, 10000);
+        audio.onloadedmetadata = () => {
+          clearTimeout(timer);
+          const duration = audio.duration;
+          audio.removeAttribute("src");
+          audio.load();
+          resolve(duration);
+        };
+        audio.onerror = () => {
+          clearTimeout(timer);
+          reject(new Error("Media cannot be decoded"));
+        };
+        audio.preload = "metadata";
+        audio.load();
+      }),
+  );
+  expect(Number.isFinite(duration)).toBe(true);
+  expect(duration).toBeGreaterThan(0);
+});
+
+for (const outcome of ["success", "error"])
+  test(`Nhạc chờ tự phát và dừng khi ${outcome}, có thể tắt/phát lại`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const events = { plays: [] as boolean[], pauses: 0 };
+      Object.assign(window, { musicEvents: events });
+      HTMLMediaElement.prototype.play = function () {
+        events.plays.push(this.muted);
+        return Promise.resolve();
+      };
+      HTMLMediaElement.prototype.pause = function () {
+        events.pauses++;
+      };
+    });
+    await page.reload();
+    await ready(page);
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    await page.route("**/api/generate-career-image", async (route) => {
+      await pending;
+      if (outcome === "success") await route.fallback();
+      else
+        await route.fulfill({
+          status: 502,
+          json: { error: { code: "TEST", message: "Chưa tạo được ảnh." } },
+        });
+    });
+    await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Tắt nhạc chờ", exact: true }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() =>
+        (
+          window as unknown as { musicEvents: { plays: boolean[] } }
+        ).musicEvents.plays.includes(false),
+      ),
+    ).toBe(true);
+    await page
+      .getByRole("button", { name: "Tắt nhạc chờ", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Phát nhạc chờ", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: "Tắt nhạc chờ", exact: true }),
+    ).toBeVisible();
+    const pauses = await page.evaluate(
+      () =>
+        (window as unknown as { musicEvents: { pauses: number } }).musicEvents
+          .pauses,
+    );
+    finish();
+    if (outcome === "success")
+      await expect(page.locator(".preview-panel > img")).toBeVisible();
+    else
+      await expect(page.getByRole("alert")).toContainText("Chưa tạo được ảnh");
+    await expect(page.getByRole("button", { name: /nhạc chờ/ })).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { musicEvents: { pauses: number } }).musicEvents
+            .pauses,
+      ),
+    ).toBeGreaterThan(pauses);
+  });

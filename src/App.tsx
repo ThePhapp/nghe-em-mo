@@ -17,6 +17,8 @@ import {
   Info,
   CheckCircle2,
   Smartphone,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import type { Student } from "./types";
 import { newStudent, originalCrop } from "./types";
@@ -37,6 +39,7 @@ import type { PhotoTransfer } from "./components/PhoneReceiver";
 import { Modal } from "./components/Modal";
 import { CareerPicker } from "./components/CareerPicker";
 import { EmptyPreview } from "./components/EmptyPreview";
+import { useWaitingMusic } from "./services/waiting-music";
 
 const phaseText = {
   preparing: "Đang chuẩn bị ảnh của bạn…",
@@ -98,6 +101,7 @@ export default function App() {
   const done = students.filter((s) => s.result && s.blob);
   const busy = !!progress || openingTransfer;
   const { ensureAccess, accessControl } = useTeacherAccess(busy);
+  const music = useWaitingMusic();
   const hold = useCallback((url: string) => {
     resources.current.add(url);
     return url;
@@ -287,6 +291,7 @@ export default function App() {
       false,
     );
     try {
+      music.start();
       const result = await generateCareerImage(
         {
           ...student,
@@ -297,6 +302,7 @@ export default function App() {
           if (mounted.current) change(student.id, { phase }, false);
         },
       );
+      music.stop();
       if (!mounted.current) return false;
       if (!result.ok) {
         change(
@@ -325,11 +331,14 @@ export default function App() {
         false,
       );
       return false;
+    } finally {
+      music.stop();
     }
   }
   async function run(all: boolean) {
     if (generationLock.current) return;
     generationLock.current = true;
+    music.prepare();
     const queue = all ? [...current.current] : selected ? [selected] : [];
     let count = 0;
     try {
@@ -347,6 +356,7 @@ export default function App() {
             : "Chưa tạo được ảnh. Vui lòng kiểm tra thông báo tại từng học sinh.",
         );
     } finally {
+      music.stop();
       generationLock.current = false;
       if (mounted.current) setProgress(undefined);
     }
@@ -400,7 +410,12 @@ export default function App() {
       />
       <header className="page-header">
         <div className="brand-mark">
-          <img src="/classroom-logo.svg" alt="Lớp học vui nhộn" width={48} height={48} />
+          <img
+            src="/classroom-logo.svg"
+            alt="Lớp học vui nhộn"
+            width={48}
+            height={48}
+          />
         </div>
         <div className="brand-copy">
           <h1>Hóa thân Nghề nghiệp</h1>
@@ -608,6 +623,16 @@ export default function App() {
                   <Info size={17} />
                   {selected.error}
                 </p>
+              )}
+              {music.active && (
+                <button className="text-button" onClick={music.toggle}>
+                  {music.playing ? (
+                    <Volume2 size={18} />
+                  ) : (
+                    <VolumeX size={18} />
+                  )}
+                  {music.playing ? "Tắt nhạc chờ" : "Phát nhạc chờ"}
+                </button>
               )}
               <button
                 className="primary generate-button"
