@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import type { Student } from "./types";
 import { newStudent, originalCrop } from "./types";
-import { careers, safeFilename } from "./careers";
+import { safeFilename } from "./careers";
 import { readPhoto, download } from "./image";
 import { generateCareerImage } from "./providers";
 import { CropEditor } from "./components/CropEditor";
@@ -35,6 +35,7 @@ import { teacherFetch } from "./services/teacher-access";
 import { PhoneReceiver } from "./components/PhoneReceiver";
 import type { PhotoTransfer } from "./components/PhoneReceiver";
 import { Modal } from "./components/Modal";
+import { CareerPicker } from "./components/CareerPicker";
 
 const phaseText = {
   preparing: "Đang chuẩn bị ảnh của bạn…",
@@ -223,7 +224,6 @@ export default function App() {
         change(studentId, {
           image: url,
           crop: { ...originalCrop },
-          consent: false,
           warnings: undefined,
         });
         received = true;
@@ -258,18 +258,6 @@ export default function App() {
           error: !student.image
             ? "Vui lòng thêm ảnh học sinh trước khi tạo."
             : "Vui lòng chọn hoặc nhập nghề nghiệp.",
-        },
-        false,
-      );
-      return false;
-    }
-    if (!student.consent) {
-      change(
-        student.id,
-        {
-          status: "error",
-          error:
-            "Vui lòng xác nhận đã được phụ huynh/người giám hộ đồng ý sử dụng ảnh.",
         },
         false,
       );
@@ -377,7 +365,6 @@ export default function App() {
     }
   }
   const cameraClose = useCallback(() => setCamera(undefined), []);
-  const career = careers.find((c) => c.name === selected?.career);
   const cropStudent = students.find((s) => s.id === cropId);
   function focusStudent(id: string) {
     setActiveId(id);
@@ -509,7 +496,6 @@ export default function App() {
                             release(selected.image);
                             change(selected.id, {
                               image: undefined,
-                              consent: false,
                               warnings: undefined,
                               crop: { ...originalCrop },
                             });
@@ -548,27 +534,14 @@ export default function App() {
                     <span className="step-number">2</span> Chọn nghề nghiệp
                   </h2>
                 </div>
-                <select
-                  className="career-select"
-                  aria-label="Chọn nghề nghiệp"
-                  value={selected.customCareer ? "other" : selected.career}
-                  onChange={(e) =>
-                    change(selected.id, {
-                      career: e.target.value === "other" ? "" : e.target.value,
-                      customCareer: e.target.value === "other",
-                    })
+                <CareerPicker
+                  key={selected.id}
+                  value={selected.career}
+                  custom={selected.customCareer}
+                  change={(career, customCareer) =>
+                    change(selected.id, { career, customCareer })
                   }
-                >
-                  <option value="" disabled>
-                    Chọn nghề em yêu thích
-                  </option>
-                  {careers.map((c) => (
-                    <option key={c.name} value={c.name}>
-                      {c.icon} {c.name}
-                    </option>
-                  ))}
-                  <option value="other">Nghề khác…</option>
-                </select>
+                />
                 {selected.customCareer && (
                   <label className="field">
                     Hoặc nhập nghề em mơ ước
@@ -583,12 +556,6 @@ export default function App() {
                     />
                   </label>
                 )}
-                {selected.career && (
-                  <p className="career-description">
-                    {career?.description ||
-                      `Khám phá ước mơ trở thành ${selected.career}.`}
-                  </p>
-                )}
               </fieldset>
               {!!selected.warnings?.length && (
                 <details className="quality-note">
@@ -602,22 +569,6 @@ export default function App() {
                   </ul>
                 </details>
               )}
-              <label className="consent-field">
-                <input
-                  type="checkbox"
-                  checked={!!selected.consent}
-                  disabled={busy}
-                  onChange={(e) =>
-                    change(selected.id, { consent: e.target.checked }, false)
-                  }
-                />
-                <span>
-                  Tôi đã được phụ huynh/người giám hộ đồng ý sử dụng ảnh
-                  {service?.isMock
-                    ? " trong phiên thử nghiệm."
-                    : " và gửi ảnh tới dịch vụ AI để tạo ảnh."}
-                </span>
-              </label>
               {service?.isMock && (
                 <p className="mode-note">
                   MOCK · Thử miễn phí, chưa thay trang phục hoặc bối cảnh bằng
@@ -798,7 +749,7 @@ export default function App() {
               setActiveId(transfer.studentId);
               closeTransfer();
               setToast(
-                "Đã nhận ảnh từ điện thoại. Chọn nghề và xác nhận quyền sử dụng ảnh để tạo.",
+                "Đã nhận ảnh từ điện thoại. Chọn nghề rồi bấm tạo ảnh để khám phá ước mơ.",
               );
             }
             return received;

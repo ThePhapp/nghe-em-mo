@@ -201,9 +201,6 @@ input::placeholder {
   border-radius: 12px;
   background: #091635;
 }
-.phone-sender .consent-field {
-  margin: 0;
-}
 .phone-sender .primary,
 .phone-sender .secondary {
   min-height: 48px;
@@ -526,20 +523,246 @@ input::placeholder {
   padding-top: 24px;
   border-top: 1px solid #ffffff12;
 }
-.career-select {
+.career-choice {
   width: 100%;
-  min-height: 52px;
-  border: 1px solid #91a9de55;
-  background: #243c68;
-  color: white;
-  border-radius: 11px;
-  padding: 12px 14px;
-  font-size: 16px;
-  cursor: pointer;
+  padding: 16px;
+  border: 1px solid #ffffff28;
+  border-radius: 15px;
+  background: linear-gradient(115deg, #ffffff10, #ffffff03);
+  color: #f4f6ff;
+  text-align: left;
+  gap: 12px;
 }
-.career-select option {
-  background: #1c3068;
+.career-choice:hover {
+  border-color: var(--career-color);
+  background: #ffffff10;
+}
+.career-choice-icon {
+  display: grid;
+  place-items: center;
+  width: 55px;
+  height: 55px;
+  flex-shrink: 0;
+  font-size: 32px;
+  background: var(--career-color);
+  border-radius: 16px;
+}
+.career-choice-copy {
+  display: grid;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+.career-choice-copy small {
+  font-size: 11px;
+  color: var(--career-color);
+}
+.career-choice-copy strong {
+  font-size: 17px;
+  line-height: 1.4;
+}
+.career-choice-copy > span {
+  font-size: 11px;
+  color: #b7c5e2;
+  line-height: 1.6;
+}
+.career-invitation {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #c8d6f2;
+  font-size: 12px;
+  margin: 16px 0 10px;
+}
+.career-invitation svg {
+  color: #f6ce68;
+}
+.career-quick-picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.career-quick-picks button {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 85px;
+  border-radius: 13px;
+  padding: 12px 5px;
+  background: var(--career-color);
+  color: #263550;
+  border: 2px solid transparent;
+}
+.career-quick-picks button:hover {
+  border-color: white;
+  transform: translateY(-2px);
+}
+.career-quick-picks button > span {
+  font-size: 27px;
+}
+.career-quick-picks strong {
+  font-size: 11px;
+  line-height: 1.4;
+}
+.career-explore {
+  width: 100%;
+  margin-top: 13px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px dashed #c3d2ff50;
+  background: #ffffff05;
+  color: #dfd5ff;
+  font-size: 12px;
+}
+.career-explore:hover {
+  background: #ffffff10;
+}
+.career-discovery {
+  display: grid;
+  gap: 13px;
+}
+.career-discovery > p {
+  color: #63799e;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.career-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #d4dff0;
+  background: #f8faff;
+  border-radius: 12px;
+  padding: 0 12px;
+  color: #7484a2;
+}
+.career-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+  outline-offset: 1px;
+}
+.career-categories {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 3px 1px 7px;
+  scrollbar-width: thin;
+}
+.career-categories button {
+  min-height: 36px;
+  border-radius: 20px;
+  white-space: nowrap;
+  padding: 8px 13px;
+  flex-shrink: 0;
+  background: #edf2fa;
+  color: #56688a;
+  font-size: 12px;
+  border: 1px solid transparent;
+}
+.career-categories button[aria-pressed="true"] {
+  background: #3159d9;
   color: white;
+}
+.career-count {
+  color: #7b8da9;
+  font-size: 11px;
+}
+.career-browser {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  max-height: min(390px, 45dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+  scrollbar-width: thin;
+}
+.career-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 122px;
+  gap: 7px;
+  padding: 12px 7px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--career-color) 45%, white);
+  color: #2b3c5b;
+  text-align: center;
+}
+.career-card:hover,
+.career-card:focus-visible {
+  border-color: #8aa6ed;
+}
+.career-card[aria-pressed="true"] {
+  border-color: #3159d9;
+  box-shadow: 0 0 0 2px #3159d914;
+}
+.career-card-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: var(--career-color);
+  font-size: 29px;
+}
+.career-card strong {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.career-card small {
+  color: #677994;
+  font-size: 10px;
+}
+.career-card-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: #3159d9;
+}
+.career-no-results {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 28px 15px;
+  color: #63799e;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.career-custom {
+  min-height: 46px;
+  padding: 10px 13px;
+  border: 1px dashed #d3c5f2;
+  border-radius: 12px;
+  color: #655083;
+  background: #f7f2ff;
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  .career-browser {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .career-choice {
+    padding: 13px;
+    gap: 9px;
+  }
+  .career-choice-copy strong {
+    font-size: 16px;
+  }
+  .career-search input {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .career-quick-picks button:hover {
+    transform: none;
+  }
 }
 .field {
   display: block;
@@ -559,12 +782,6 @@ input::placeholder {
   color: white;
   font-size: 14px;
   min-height: 45px;
-}
-.career-description {
-  font-size: 12px;
-  color: #a3b4dc;
-  line-height: 1.8;
-  margin-top: 12px;
 }
 .generate-button {
   width: 100%;
@@ -1032,22 +1249,6 @@ dialog::backdrop {
   margin-top: 12px;
 }
 
-.consent-field {
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  margin: 18px 0 8px;
-  font-size: 13px;
-  line-height: 1.7;
-  color: #d1ddf2;
-  cursor: pointer;
-}
-.consent-field input {
-  flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
-  accent-color: #f8cb59;
-}
 .mode-note,
 .quality-note,
 .generation-info {

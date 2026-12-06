@@ -20,7 +20,6 @@ export interface CareerImageInput {
   instructions: string;
   crop: Crop;
   careerId?: string;
-  consent?: boolean;
 }
 export type GenerationPhase =
   | "preparing"
@@ -68,6 +67,5 @@ export const newStudent = (): Student => ({
   background: "",
   instructions: "",
   crop: { ...originalCrop },
-  consent: false,
   status: "empty",
 });

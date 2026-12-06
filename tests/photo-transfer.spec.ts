@@ -1,3 +1,4 @@
+import { chooseCareer } from "./helpers/careers";
 import { test, expect, devices } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
 import type { Server } from "node:http";
@@ -77,7 +78,7 @@ test("Điện thoại riêng gửi ảnh vào đúng học sinh; không lộ phi
   await page
     .getByRole("button", { name: "Thêm học sinh", exact: true })
     .click();
-  await page.getByLabel("Chọn nghề nghiệp").selectOption("Phi công");
+  await chooseCareer(page, "Phi công");
   const link = await pairing(page);
   const phoneContext = await browser.newContext({ ...devices["iPhone 13"] });
   await connect(phoneContext);
@@ -92,6 +93,7 @@ test("Điện thoại riêng gửi ảnh vào đúng học sinh; không lộ phi
   });
   try {
     await phone.goto(link);
+    await expect(phone.getByRole("checkbox")).toHaveCount(0);
     await expect(
       phone.getByRole("button", { name: "Gửi lên máy tính" }),
     ).toBeDisabled();
@@ -101,20 +103,20 @@ test("Điện thoại riêng gửi ảnh vào đúng học sinh; không lộ phi
       buffer: photo,
     });
     await expect(phone.getByAltText("Ảnh sẽ gửi lên máy tính")).toBeVisible();
-    await phone.getByRole("checkbox").check();
     await phone.getByRole("button", { name: "Gửi lên máy tính" }).click();
     await expect(
       phone.getByRole("heading", { name: "Đã gửi ảnh!" }),
     ).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByAltText("Ảnh gốc học sinh")).toBeVisible();
-    await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("Phi công");
-    await expect(page.getByRole("checkbox")).not.toBeChecked();
+    await expect(page.locator(".career-choice")).toHaveAttribute(
+      "data-career",
+      "Phi công",
+    );
     expect(aiCalls).toBe(0);
     await page.getByRole("button", { name: "Học sinh 1", exact: true }).click();
     await expect(page.getByAltText("Ảnh gốc học sinh")).toHaveCount(0);
     await page.getByRole("button", { name: "Học sinh 2", exact: true }).click();
-    await page.getByRole("checkbox").check();
     await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
     await expect(page.locator(".preview-panel > img")).toBeVisible();
     expect(aiCalls).toBe(1); // Explicitly Mock: demonstrates that creation requires teacher action.
@@ -175,7 +177,6 @@ test("Chụp ảnh trên điện thoại, dừng camera và gửi về máy tín
         ),
       ),
     ).toBe(true);
-    await phone.getByRole("checkbox").check();
     await phone.getByRole("button", { name: "Gửi lên máy tính" }).click();
     await expect(page.getByAltText("Ảnh gốc học sinh")).toBeVisible();
   } finally {
@@ -236,14 +237,11 @@ test("Mất mạng khi gửi giữ ảnh để thử lại, không tự gửi tr
   const phone = await phoneContext.newPage();
   try {
     await phone.goto(link);
-    await phone
-      .getByLabel("Chọn ảnh gửi lên máy tính")
-      .setInputFiles({
-        name: "photo.png",
-        mimeType: "image/png",
-        buffer: photo,
-      });
-    await phone.getByRole("checkbox").check();
+    await phone.getByLabel("Chọn ảnh gửi lên máy tính").setInputFiles({
+      name: "photo.png",
+      mimeType: "image/png",
+      buffer: photo,
+    });
     await phone.getByRole("button", { name: "Gửi lên máy tính" }).click();
     await expect(phone.getByRole("alert")).toContainText("Mất kết nối");
     await expect(phone.getByAltText("Ảnh sẽ gửi lên máy tính")).toBeVisible();

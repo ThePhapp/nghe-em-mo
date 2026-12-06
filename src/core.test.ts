@@ -28,7 +28,6 @@ describe("Frontend: cấu hình và gửi ảnh riêng tư", () => {
       ...newStudent(),
       image: "blob:photo",
       career: "Bác sĩ",
-      consent: true,
     });
     expect(fetcher.mock.calls.some(([url]) => url === "blob:photo")).toBe(true);
     expect(
@@ -48,7 +47,7 @@ describe("Frontend: cấu hình và gửi ảnh riêng tư", () => {
     a.crop.zoom = 2;
     expect(b.crop.zoom).toBe(1);
     expect(a.id).not.toBe(b.id);
-    expect(b.consent).toBe(false);
+    expect(b).not.toHaveProperty("consent");
   });
   it("Chỉ một POST, không chuyển Mock khi thiếu key", async () => {
     const fetcher = vi.fn(async (url: string) => {
@@ -72,7 +71,6 @@ describe("Frontend: cấu hình và gửi ảnh riêng tư", () => {
         ...newStudent(),
         image: "blob:photo",
         career: "Bác sĩ",
-        consent: true,
       }),
     ).toMatchObject({ ok: false, error: { code: "MISSING_API_KEY" } });
     const posts = fetcher.mock.calls.filter(
@@ -82,7 +80,7 @@ describe("Frontend: cấu hình và gửi ảnh riêng tư", () => {
     const options = (posts[0] as unknown as [string, RequestInit])[1];
     const form = options.body as FormData;
     expect(form.get("careerId")).toBe("doctor");
-    expect(form.get("consent")).toBe("true");
+    expect(form.get("consent")).toBeNull();
     expect(new Headers(options.headers).has("Content-Type")).toBe(false);
   });
 });

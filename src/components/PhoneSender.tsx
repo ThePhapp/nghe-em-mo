@@ -20,7 +20,6 @@ export function PhoneSender() {
   const [file, setFile] = useState<File>();
   const [preview, setPreview] = useState("");
   const [camera, setCamera] = useState(false);
-  const [consent, setConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const lock = useRef(false);
@@ -87,7 +86,6 @@ export function PhoneSender() {
       previewRef.current = url;
       setPreview(url);
       setFile(photo);
-      setConsent(false);
     } catch (cause) {
       if (alive.current)
         setError(
@@ -98,7 +96,7 @@ export function PhoneSender() {
     }
   }
   async function send() {
-    if (lock.current || !file || !consent) return;
+    if (lock.current || !file) return;
     lock.current = true;
     setState("sending");
     setError("");
@@ -107,7 +105,6 @@ export function PhoneSender() {
     const timer = setTimeout(() => controller.abort(), 70000);
     const form = new FormData();
     form.append("image", file);
-    form.append("consent", "true");
     try {
       const response = await fetch(apiUrl("/api/photo-transfer-upload"), {
         method: "POST",
@@ -214,18 +211,6 @@ export function PhoneSender() {
           <small>
             JPG, PNG, WebP · Tối đa 10 MB · Nên dùng ảnh rõ mặt một người
           </small>
-          <label className="consent-field">
-            <input
-              type="checkbox"
-              checked={consent}
-              disabled={state === "sending"}
-              onChange={(event) => setConsent(event.target.checked)}
-            />
-            <span>
-              Tôi đã được phụ huynh/người giám hộ đồng ý sử dụng và gửi ảnh học
-              sinh tới máy tính của giáo viên.
-            </span>
-          </label>
           {error && (
             <p className="error" role="alert">
               {error}
@@ -233,7 +218,7 @@ export function PhoneSender() {
           )}
           <button
             className="primary"
-            disabled={!file || !consent || loading || state === "sending"}
+            disabled={!file || loading || state === "sending"}
             onClick={() => void send()}
           >
             {state === "sending" ? (
@@ -246,8 +231,9 @@ export function PhoneSender() {
         </>
       )}
       <p className="privacy-small">
-        Ảnh chỉ được giữ tạm để chuyển đến máy tính, không tự gọi AI và không
-        lưu lâu dài.
+        Chỉ sử dụng ảnh học sinh khi đã được phụ huynh/người giám hộ đồng ý. Ảnh
+        chỉ được giữ tạm để chuyển đến máy tính, không tự gọi AI và không lưu
+        lâu dài.
       </p>
       {camera && (
         <Camera

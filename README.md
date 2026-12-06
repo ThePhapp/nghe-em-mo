@@ -4,6 +4,8 @@
 
 ## Chạy dự án
 
+Chọn nghề bằng thẻ màu và biểu tượng: 6 gợi ý nhanh, cửa sổ khám phá đủ 34 nghề, tìm kiếm có/không dấu, lọc theo nhóm và nhập nghề riêng. Chọn nghề chỉ cập nhật cấu hình học sinh; chỉ bấm tạo ảnh mới gọi AI. Không có checkbox trên máy tính hoặc trang gửi ảnh từ điện thoại; mã giáo viên vẫn bắt buộc ở backend.
+
 Cần Node.js 22.12+ và npm.
 
 ```powershell
@@ -18,7 +20,7 @@ Mở URL Vite in trong terminal (thường http://localhost:5173). Vite chuyển
 
 ## Chuyển ảnh từ điện thoại bằng QR
 
-Trên máy tính đang chiếu web: **Tải ảnh lên → Tải lên từ điện thoại**. Nếu chưa đăng nhập, nhập mã giáo viên. Mã QR được tạo ngay trong trình duyệt bằng thư viện `qrcode`, không dùng dịch vụ QR bên ngoài. Điện thoại quét QR để mở trang riêng, chọn **Chụp ảnh** hoặc **Chọn ảnh**, xem trước và xác nhận quyền sử dụng ảnh, sau đó bấm **Gửi lên máy tính**. Máy tính tự nhận ảnh vào đúng thẻ học sinh đã mở QR, giữ nghề đang chọn và cho phép cắt/xoay/phóng to như ảnh tải từ máy tính. Giáo viên xác nhận đồng ý gửi đến dịch vụ AI và chủ động bấm tạo ảnh; việc chuyển ảnh **không gọi WaveSpeed hoặc tính credit AI**. **Tải lên từ máy tính**, kéo thả và camera hiện tại vẫn hoạt động.
+Trên máy tính đang chiếu web: **Tải ảnh lên → Tải lên từ điện thoại**. Nếu chưa đăng nhập, nhập mã giáo viên. Mã QR được tạo ngay trong trình duyệt bằng thư viện `qrcode`, không dùng dịch vụ QR bên ngoài. Điện thoại quét QR để mở trang riêng, chọn **Chụp ảnh** hoặc **Chọn ảnh**, xem trước, sau đó bấm **Gửi lên máy tính**. Máy tính tự nhận ảnh vào đúng thẻ học sinh đã mở QR, giữ nghề đang chọn và cho phép cắt/xoay/phóng to như ảnh tải từ máy tính. Giáo viên chủ động bấm tạo ảnh; việc chuyển ảnh **không gọi WaveSpeed hoặc tính credit AI**. **Tải lên từ máy tính**, kéo thả và camera hiện tại vẫn hoạt động.
 
 Mỗi QR nhận tối đa một ảnh JPG/PNG/WebP, giới hạn theo `MAX_IMAGE_SIZE` (mặc định 10 MB), hết hạn sau **5 phút** hoặc khi phiên giáo viên hết hạn nếu sớm hơn. Backend kiểm tra ảnh thật, xoay đúng chiều, bỏ metadata và chuẩn hóa tối đa 1536 px. Chỉ giữ ảnh tạm trong RAM; xóa sau khi máy tính nhận thành công, đóng QR, khóa phiên giáo viên hoặc hết hạn. Nếu yêu cầu dọn phiên bị mất mạng, timer phía server vẫn tự xóa khi hết hạn. Không lưu ảnh vào ổ đĩa, database hoặc web storage. Điện thoại chỉ có token gửi một ảnh riêng, đặt trong fragment `#` của URL (không truyền vào HTTP URL/referrer), không nhận mã/token giáo viên và không có quyền xem ảnh từ backend hay tạo ảnh AI. Người nhìn thấy QR có thể gửi một ảnh vào phiên đó, vì vậy đóng QR khi không dùng.
 
@@ -70,7 +72,7 @@ Lỗi khóa/quyền, hết credit, giới hạn lượt, timeout, upload, tạo 
 
 ## Quyền riêng tư và độ giống khuôn mặt
 
-Cần đánh dấu đồng ý sử dụng ảnh trước khi tạo. Ảnh chỉ được xử lý trong bộ nhớ, không lưu vào localStorage/sessionStorage, ổ đĩa hoặc cơ sở dữ liệu ứng dụng. Đổi ảnh/xóa học sinh sẽ bỏ kết quả cũ và thu hồi URL blob. Tải lại trang xóa ảnh và kết quả; phiên giáo viên còn hạn được giữ riêng trong sessionStorage. Camera dừng khi đóng, dùng ảnh hoặc rời trang. Tên nghề được giải quyết ở server và prompt không chứa tên học sinh. Không lưu embedding hay dùng ảnh để huấn luyện trong ứng dụng.
+Không còn checkbox xác nhận trước khi gửi/tạo ảnh. Giao diện vẫn nhắc chỉ sử dụng ảnh khi đã được phụ huynh/người giám hộ đồng ý; không gửi trường consent hoặc tự ghi nhận đã xác nhận. Ảnh chỉ được xử lý trong bộ nhớ, không lưu vào localStorage/sessionStorage, ổ đĩa hoặc cơ sở dữ liệu ứng dụng. Đổi ảnh/xóa học sinh sẽ bỏ kết quả cũ và thu hồi URL blob. Tải lại trang xóa ảnh và kết quả; phiên giáo viên còn hạn được giữ riêng trong sessionStorage. Camera dừng khi đóng, dùng ảnh hoặc rời trang. Tên nghề được giải quyết ở server và prompt không chứa tên học sinh. Không lưu embedding hay dùng ảnh để huấn luyện trong ứng dụng.
 
 Với chế độ thật, **WaveSpeed nhận ảnh tham chiếu**. Theo [chính sách lưu giữ](https://wavespeed.ai/docs/data-retention-policy), media tạo ra có thể được giữ tối đa 7 ngày; một số metadata/log phục vụ thanh toán, bảo mật có thể được giữ lâu hơn. Việc yêu cầu xóa task không bảo đảm xóa ngay mọi bản sao/CDN hoặc ảnh upload. Không cam kết nhà cung cấp không lưu/không huấn luyện nếu chưa có thỏa thuận xác nhận; giáo viên cần xem chính sách trước khi xin đồng ý và sử dụng ảnh học sinh. Model chỉnh sửa có thể thay đổi nét mặt: không có bảo đảm giữ danh tính tuyệt đối, cần xem kết quả trước khi dùng.
 
@@ -133,7 +135,7 @@ Nếu dùng Preview Deployment, thêm **đúng URL preview cần thử**, không
 
 ### 5. Kiểm tra sau deploy
 
-Mở URL Vercel trên máy tính/điện thoại; thêm ảnh và chọn nghề không được gọi API tạo ảnh. Xác nhận đồng ý rồi chủ động tạo một ảnh (tính phí nếu `wavespeed`), kiểm tra ảnh, thời gian, tải PNG/ZIP. Đổi ảnh phải bỏ kết quả cũ. Thử camera và đóng camera để xác nhận dừng luồng. Nếu muốn thử miễn phí toàn bộ luồng trước, tạm dùng `AI_PROVIDER=mock` ở Render rồi đổi lại `wavespeed`.
+Mở URL Vercel trên máy tính/điện thoại; thêm ảnh và chọn nghề không được gọi API tạo ảnh. Chủ động tạo một ảnh (tính phí nếu `wavespeed`), kiểm tra ảnh, thời gian, tải PNG/ZIP. Đổi ảnh phải bỏ kết quả cũ. Thử camera và đóng camera để xác nhận dừng luồng. Nếu muốn thử miễn phí toàn bộ luồng trước, tạm dùng `AI_PROVIDER=mock` ở Render rồi đổi lại `wavespeed`.
 
 - Lỗi CORS/403: kiểm tra `ALLOWED_ORIGINS` trùng origin Vercel hiện tại, gồm đúng `https://` và tên miền preview/production.
 - Gọi `/api` trên domain Vercel, trả HTML hoặc 404: thiếu/sai `VITE_API_BASE_URL`; sửa và redeploy frontend.
@@ -173,7 +175,7 @@ Theo [Render Free](https://render.com/docs/free), request HTTP đến định k�
 - `src/providers/ApiImageProvider.ts`: giao diện thống nhất `generateCareerImage(input,onProgress)`, ảnh đi qua server.
 - `server/config.mjs`, `server/providers.mjs`: cấu hình và chọn Mock/WaveSpeed; thêm provider tại đây khi cần, không sửa UI.
 - `server/wavespeed-service.mjs`: upload, edit, polling, nhận ảnh và yêu cầu dọn task.
-- `server/generation-controller.mjs`, `image-processing.mjs`, `errors.mjs`: đồng ý, kiểm tra ảnh, trạng thái, chống trùng, giới hạn, đo thời gian/ước tính chi phí và xử lý lỗi.
+- `server/generation-controller.mjs`, `image-processing.mjs`, `errors.mjs`: kiểm tra ảnh, trạng thái, chống trùng, giới hạn, đo thời gian/ước tính chi phí và xử lý lỗi.
 - `src/App.tsx`: giữ bố cục và thao tác hiện tại, tải PNG/ZIP.
 - `server/photo-transfer.mjs`, `src/components/PhoneReceiver.tsx`, `PhoneSender.tsx`: QR dùng một lần, gửi/nhận ảnh, giới hạn và dọn RAM sau 5 phút.
 - `server/teacher-access.mjs`, `src/services/teacher-access.ts`, `src/components/TeacherAccess.tsx`: mã giáo viên, phiên có hạn, thu hồi và giới hạn đăng nhập sai.
@@ -186,4 +188,4 @@ npm run build
 npm run test:e2e
 ```
 
-Unit/integration test dùng HTTP giả lập, không gọi AI thật; kiểm tra đúng ticket, signed PUT, body model, polling, base64/URL, dọn task, lỗi, consent, chống trùng và Mock PNG. Playwright kiểm tra desktop và viewport điện thoại, upload/camera giả lập/cắt/xoay, từng ảnh/hàng đợi, PNG/ZIP và lỗi. Kiểm thử giả lập không thay thế kiểm tra camera trên thiết bị vật lý. Chỉ kiểm chứng chất lượng ảnh thực tế sau khi điền khóa và chủ động tạo một ảnh có tính phí.
+Unit/integration test dùng HTTP giả lập, không gọi AI thật; kiểm tra đúng ticket, signed PUT, body model, polling, base64/URL, dọn task, lỗi, chống trùng và Mock PNG. Playwright kiểm tra desktop và viewport điện thoại, upload/camera giả lập/cắt/xoay, từng ảnh/hàng đợi, PNG/ZIP và lỗi. Kiểm thử giả lập không thay thế kiểm tra camera trên thiết bị vật lý. Chỉ kiểm chứng chất lượng ảnh thực tế sau khi điền khóa và chủ động tạo một ảnh có tính phí.

@@ -1,3 +1,4 @@
+import { chooseCareer } from "./helpers/careers";
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
@@ -27,8 +28,7 @@ async function photo(page: Page) {
 }
 async function ready(page: Page) {
   await page.locator("input[type=file]").setInputFiles(await photo(page));
-  await page.getByLabel("Chọn nghề nghiệp").selectOption("Bác sĩ");
-  await page.getByRole("checkbox").check();
+  await chooseCareer(page, "Bác sĩ");
 }
 async function fakeCamera(page: Page, error?: string, delayed = false) {
   await page.addInitScript(
@@ -196,14 +196,15 @@ test("Thêm nhiều ảnh, nghề riêng, hàng đợi và ZIP thật", async ({
   await page
     .locator("input[type=file]")
     .setInputFiles([image, { ...image, name: "ban-thu-hai.png" }]);
-  await page.getByLabel("Chọn nghề nghiệp").selectOption("Bác sĩ");
-  await page.getByRole("checkbox").check();
+  await chooseCareer(page, "Bác sĩ");
   await page.locator(".student-tab").nth(1).locator("button").first().click();
-  await page.getByLabel("Chọn nghề nghiệp").selectOption("Phi công");
-  await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("Phi công");
-  await page.getByLabel("Chọn nghề nghiệp").selectOption("other");
+  await chooseCareer(page, "Phi công");
+  await expect(page.locator(".career-choice")).toHaveAttribute(
+    "data-career",
+    "Phi công",
+  );
+  await chooseCareer(page, "other");
   await page.getByLabel("Hoặc nhập nghề").fill("Nhà bảo tồn");
-  await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Tạo tất cả" }).click();
   await expect(page.getByText("2/2 thẻ ảnh đã hoàn thành")).toBeVisible();
   const pending = page.waitForEvent("download");
@@ -390,9 +391,15 @@ test("Hàng đợi tiếp tục sau học sinh thiếu ảnh, cấu hình riêng
   await expect(page.getByText("1/2 thẻ ảnh đã hoàn thành")).toBeVisible();
   await page.locator(".student-tab").first().locator("button").first().click();
   await expect(page.getByRole("alert")).toContainText("Vui lòng thêm ảnh");
-  await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("");
+  await expect(page.locator(".career-choice")).toHaveAttribute(
+    "data-career",
+    "",
+  );
   await page.locator(".student-tab").nth(1).locator("button").first().click();
-  await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("Bác sĩ");
+  await expect(page.locator(".career-choice")).toHaveAttribute(
+    "data-career",
+    "Bác sĩ",
+  );
   await expect(page.locator(".preview-panel > img")).toBeVisible();
 });
 
@@ -456,7 +463,7 @@ test("Chỉ còn ảnh và nghề nghiệp, không hiển thị tên, độ tu�
   expect(labels.join(" ")).not.toMatch(
     /demo|Tự động phù hợp|Ảnh chân thực|Nhà khám phá nhỏ/i,
   );
-  await page.getByLabel("Chọn nghề nghiệp").selectOption("Giáo viên");
+  await chooseCareer(page, "Giáo viên");
   await expect(page.locator(".preview-panel > img")).toHaveCount(0);
 });
 
@@ -514,13 +521,13 @@ test("Gửi đúng ảnh và nghề tới máy chủ, hiện lỗi quota không 
   await expect(page.getByRole("alert")).toContainText("hạn mức thanh toán");
   expect(body).toContain('name="image"');
   expect(body).toContain("doctor");
-  expect(body).toContain('name="consent"');
+  expect(body).not.toContain('name="consent"');
   expect(body).not.toContain("4:5");
   expect(body).not.toContain("studentName");
   expect(body).not.toContain("WAVESPEED_API_KEY");
 });
 
-test("Chỉ tạo sau khi đồng ý, đổi nghề không gọi API và bấm lặp không tạo trùng", async ({
+test("Chỉ tạo khi bấm nút, đổi nghề không gọi API và bấm lặp không tạo trùng", async ({
   page,
 }) => {
   let calls = 0;
@@ -538,13 +545,9 @@ test("Chỉ tạo sau khi đồng ý, đổi nghề không gọi API và bấm l
     });
   });
   await ready(page);
-  await page.getByRole("checkbox").uncheck();
-  await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("phụ huynh");
   expect(calls).toBe(0);
-  await page.getByLabel("Chọn nghề nghiệp").selectOption("Phi công");
+  await chooseCareer(page, "Phi công");
   expect(calls).toBe(0);
-  await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Tạo ảnh", exact: true }),
@@ -558,7 +561,10 @@ test("Chỉ tạo sau khi đồng ý, đổi nghề không gọi API và bấm l
   await expect(page.getByRole("alert")).toContainText("hết credit");
   expect(calls).toBe(1);
   await expect(page.getByAltText("Ảnh gốc học sinh")).toBeVisible();
-  await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("Phi công");
+  await expect(page.locator(".career-choice")).toHaveAttribute(
+    "data-career",
+    "Phi công",
+  );
 });
 
 test("Metadata Mock phân biệt kết quả và thời gian thực bên ngoài khung ảnh", async ({
@@ -614,7 +620,10 @@ test("Biểu tượng máy chủ báo kết nối, mất kết nối và phục 
     page.getByRole("button", { name: /Máy chủ: mất kết nối/ }),
   ).toBeEnabled();
   await expect(page.getByAltText("Ảnh gốc học sinh")).toBeVisible();
-  await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("Bác sĩ");
+  await expect(page.locator(".career-choice")).toHaveAttribute(
+    "data-career",
+    "Bác sĩ",
+  );
   connected = true;
   await page.getByRole("button", { name: /Máy chủ: mất kết nối/ }).click();
   await expect(
@@ -710,7 +719,10 @@ test("Mã giáo viên: hủy, nhập sai, mở quyền, gửi Bearer và khóa l
     page.getByRole("button", { name: "Nhập mã giáo viên" }),
   ).toBeVisible();
   await expect(page.getByAltText("Ảnh gốc học sinh")).toBeVisible();
-  await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("Bác sĩ");
+  await expect(page.locator(".career-choice")).toHaveAttribute(
+    "data-career",
+    "Bác sĩ",
+  );
   await expect(page.locator(".preview-panel > img")).toBeVisible();
   const storage = await page.evaluate(() => ({
     local: localStorage.length,
@@ -730,8 +742,7 @@ test("Phiên bị thu hồi: dừng hàng đợi, không tự gửi lại, giữ
     await page
       .getByRole("button", { name: `Học sinh ${index}`, exact: true })
       .click();
-    await page.getByLabel("Chọn nghề nghiệp").selectOption("Bác sĩ");
-    await page.getByRole("checkbox").check();
+    await chooseCareer(page, "Bác sĩ");
   }
   let calls = 0;
   await page.route("**/api/generate-career-image", (route) => {
@@ -757,7 +768,10 @@ test("Phiên bị thu hồi: dừng hàng đợi, không tự gửi lại, giữ
   await page.getByRole("button", { name: "Học sinh 1", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("hết hạn");
   await expect(page.getByAltText("Ảnh gốc học sinh")).toBeVisible();
-  await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("Bác sĩ");
+  await expect(page.locator(".career-choice")).toHaveAttribute(
+    "data-career",
+    "Bác sĩ",
+  );
   await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(calls).toBe(1);
@@ -841,4 +855,59 @@ test("Phiên được lưu hết hạn hoặc bị server thu hồi sẽ yêu c�
   expect(
     await page.evaluate(() => sessionStorage.getItem("career-teacher-session")),
   ).toBeNull();
+});
+
+test("Thẻ nghề sinh động: chọn nhanh, tìm không dấu, lọc nhóm, nghề riêng và không có checkbox", async ({
+  page,
+}) => {
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.locator(".career-quick-picks button")).toHaveCount(6);
+  await page.getByRole("button", { name: "Bác sĩ", exact: true }).click();
+  await expect(page.locator(".career-choice")).toHaveAttribute(
+    "data-career",
+    "Bác sĩ",
+  );
+  await expect(page.locator(".career-choice")).toContainText(
+    "Chăm sóc sức khỏe",
+  );
+  await page.locator(".career-choice").click();
+  await page.getByLabel("Tìm nghề nghiệp").fill("bac si");
+  await expect(page.locator(".career-card")).toHaveCount(2);
+  await page.getByLabel("Tìm nghề nghiệp").fill("");
+  await page.getByRole("button", { name: "Khám phá", exact: true }).click();
+  await expect(page.locator(".career-card")).toHaveCount(2);
+  await page.getByRole("button", { name: "Phi công", exact: true }).click();
+  await expect(page.locator(".career-choice")).toHaveAttribute(
+    "data-career",
+    "Phi công",
+  );
+  await page.locator(".career-choice").click();
+  await expect(
+    page.getByRole("button", { name: "Phi công", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel("Tìm nghề nghiệp").fill("nghe chua co trong danh sach");
+  await expect(
+    page.getByText("Chưa tìm thấy nghề này.", { exact: false }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Nghề khác của em/ }).click();
+  await page
+    .getByPlaceholder("Ví dụ: Nhà bảo tồn động vật")
+    .fill("Nhà thám hiểm đại dương");
+  await expect(page.locator(".career-choice")).toHaveAttribute(
+    "data-career",
+    "Nhà thám hiểm đại dương",
+  );
+  await chooseCareer(page, "Họa sĩ");
+  await expect(
+    page.getByPlaceholder("Ví dụ: Nhà bảo tồn động vật"),
+  ).toHaveCount(0);
+  await expect(page.locator(".career-choice")).toHaveAttribute(
+    "data-career",
+    "Họa sĩ",
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
 });

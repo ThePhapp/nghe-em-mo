@@ -62,7 +62,6 @@ export class ApiImageProvider implements ImageProvider {
       form.append("careerId", career?.id || "custom");
       form.append("customCareer", career ? "" : input.career.trim());
       form.append("requestToken", requestToken);
-      form.append("consent", input.consent ? "true" : "false");
       onProgress("submitting");
       void poll();
       const response = await teacherFetch("/api/generate-career-image", {
