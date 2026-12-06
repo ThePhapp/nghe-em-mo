@@ -823,11 +823,11 @@ input::placeholder {
   box-shadow: 0 20px 55px #050e2726;
 }
 
+/* Illustration for the empty result frame; generated images still fill the panel. */
 .empty-preview {
   position: absolute;
   inset: 0;
   display: flex;
-/* Illustration for the empty result frame; generated images still fill the panel. */
   flex-direction: column;
   align-items: center;
   justify-content: center;
