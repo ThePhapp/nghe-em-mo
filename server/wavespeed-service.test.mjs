@@ -61,6 +61,31 @@ const input = {
   signal: new AbortController().signal,
 };
 describe("WaveSpeed protocol verified against official docs", () => {
+  it("Accepts direct task responses from the official Node example", async () => {
+    const { fetcher } = setup();
+    const wrapped = async (...args) => {
+      const response = await fetcher(...args);
+      if (
+        args[0].includes("/flux-2-klein-4b/edit") ||
+        args[0].endsWith("/result")
+      ) {
+        const payload = await response.json();
+        return new Response(JSON.stringify(payload.data), {
+          status: response.status,
+        });
+      }
+      return response;
+    };
+    const generate = createWaveSpeedGenerator(
+      { apiKey: "test" },
+      {
+        fetcher: wrapped,
+        sleep: async () => {},
+        resolver: async () => [{ address: "93.184.216.34" }],
+      },
+    );
+    expect(await generate(input)).toEqual(Buffer.from("png-result"));
+  });
   it("Ticket + signed PUT + one edit POST + polling >=2s + naked base64 + deletion", async () => {
     const { fetcher, sleep, generate } = setup();
     const onPhase = vi.fn();

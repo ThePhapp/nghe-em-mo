@@ -101,8 +101,11 @@ export function createWaveSpeedGenerator(
     const status = Number(payload.code || 200);
     if (status < 200 || status >= 300)
       throw Object.assign(new Error("WaveSpeed request failed"), { status });
-    if (!payload.data) throw invalid();
-    return payload.data;
+    // Official Node example accepts both the envelope and a direct task object.
+    const data = payload.data ?? payload;
+    if (!data || typeof data !== "object" || Array.isArray(data))
+      throw invalid();
+    return data;
   }
   return async ({ image, prompt, signal, onPhase = () => {} }) => {
     signal?.throwIfAborted();
