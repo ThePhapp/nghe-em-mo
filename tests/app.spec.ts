@@ -78,6 +78,17 @@ const streamsStopped = (page: Page) =>
   );
 
 test.beforeEach(async ({ page }) => {
+  await page.route("**/api/teacher/login", (route) =>
+    route.fulfill({
+      json: {
+        token: "a".repeat(64),
+        expiresAt: Date.now() + 8 * 60 * 60 * 1000,
+      },
+    }),
+  );
+  await page.route("**/api/teacher/logout", (route) =>
+    route.fulfill({ json: { ok: true } }),
+  );
   // API giả lập hoàn toàn; không phát sinh phí WaveSpeed.
   await page.route("**/api/ping", (route) =>
     route.fulfill({ json: { ok: true, status: "ok" } }),
@@ -123,6 +134,16 @@ test.beforeEach(async ({ page }) => {
     });
   });
   await page.goto("/");
+  await page
+    .getByRole("button", { name: "Nhập mã giáo viên", exact: true })
+    .click();
+  await page
+    .getByLabel("Mã giáo viên", { exact: true })
+    .fill("test-teacher-code-only");
+  await page
+    .getByRole("button", { name: "Mở quyền tạo ảnh", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 test("Tạo, tùy chỉnh, cắt ảnh, PNG, tạo lại và xóa kết quả khi đổi đầu vào", async ({
   page,
@@ -544,6 +565,15 @@ test("Metadata Mock phân biệt kết quả và thời gian thực bên ngoài 
     route.fulfill({ json: { ready: true, isMock: true, provider: "mock" } }),
   );
   await page.reload();
+  await page
+    .getByRole("button", { name: "Nhập mã giáo viên", exact: true })
+    .click();
+  await page
+    .getByLabel("Mã giáo viên", { exact: true })
+    .fill("test-teacher-code-only");
+  await page
+    .getByRole("button", { name: "Mở quyền tạo ảnh", exact: true })
+    .click();
   await expect(page.locator(".mode-note")).toContainText("MOCK");
   await page.route("**/api/generate-career-image", async (route) => {
     const image = await photo(page);
@@ -631,4 +661,129 @@ test("Tự kiểm tra máy chủ định kỳ, tạm dừng khi ẩn và kiểm 
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect.poll(() => pings).toBeGreaterThan(hiddenCount);
+});
+
+test("Mã giáo viên: hủy, nhập sai, mở quyền, gửi Bearer và khóa lại không mất ảnh", async ({
+  page,
+}) => {
+  await ready(page);
+  await page.getByRole("button", { name: "Khóa phiên giáo viên" }).click();
+  await expect(
+    page.getByRole("button", { name: "Nhập mã giáo viên" }),
+  ).toBeVisible();
+  let generations = 0;
+  page.on("request", (req) => {
+    if (req.url().endsWith("/api/generate-career-image")) {
+      generations++;
+      expect(req.headers().authorization).toBe("Bearer " + "b".repeat(64));
+    }
+  });
+  await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "Đóng", exact: true }).click();
+  expect(generations).toBe(0);
+  await page.route("**/api/teacher/login", (route) => {
+    const valid = route.request().postDataJSON().code === "valid-teacher-code";
+    return route.fulfill({
+      status: valid ? 200 : 401,
+      json: valid
+        ? { token: "b".repeat(64), expiresAt: Date.now() + 3600000 }
+        : {
+            error: {
+              code: "INVALID_TEACHER_CODE",
+              message: "Mã giáo viên chưa đúng.",
+            },
+          },
+    });
+  });
+  await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
+  await page.getByLabel("Mã giáo viên", { exact: true }).fill("wrong");
+  await page
+    .getByRole("button", { name: "Mở quyền tạo ảnh", exact: true })
+    .click();
+  await expect(page.getByRole("alert")).toContainText("chưa đúng");
+  expect(generations).toBe(0);
+  await page
+    .getByLabel("Mã giáo viên", { exact: true })
+    .fill("valid-teacher-code");
+  await page
+    .getByRole("button", { name: "Mở quyền tạo ảnh", exact: true })
+    .click();
+  await expect(page.locator(".preview-panel > img")).toBeVisible();
+  expect(generations).toBe(1);
+  await page.getByRole("button", { name: "Khóa phiên giáo viên" }).click();
+  await expect(
+    page.getByRole("button", { name: "Nhập mã giáo viên" }),
+  ).toBeVisible();
+  await expect(page.getByAltText("Ảnh gốc học sinh")).toBeVisible();
+  await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("Bác sĩ");
+  await expect(page.locator(".preview-panel > img")).toBeVisible();
+  const storage = await page.evaluate(() => ({
+    local: localStorage.length,
+    session: sessionStorage.length,
+  }));
+  expect(storage).toEqual({ local: 0, session: 0 });
+});
+
+test("Phiên bị thu hồi: dừng hàng đợi, không tự gửi lại, giữ đầu vào để đăng nhập lại", async ({
+  page,
+}) => {
+  const file = await photo(page);
+  await page
+    .locator("input[type=file]")
+    .setInputFiles([file, { ...file, name: "hoc-sinh-2.png" }]);
+  for (const index of [1, 2]) {
+    await page
+      .getByRole("button", { name: `Học sinh ${index}`, exact: true })
+      .click();
+    await page.getByLabel("Chọn nghề nghiệp").selectOption("Bác sĩ");
+    await page.getByRole("checkbox").check();
+  }
+  let calls = 0;
+  await page.route("**/api/generate-career-image", (route) => {
+    calls++;
+    return route.fulfill({
+      status: 401,
+      json: {
+        error: {
+          code: "TEACHER_AUTH_REQUIRED",
+          message: "Vui lòng nhập mã giáo viên. Phiên đã hết hạn.",
+        },
+      },
+    });
+  });
+  await page.getByRole("button", { name: "Tạo tất cả", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Nhập mã giáo viên" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Tạo tất cả", exact: true }),
+  ).toBeEnabled();
+  expect(calls).toBe(1);
+  await page.getByRole("button", { name: "Học sinh 1", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("hết hạn");
+  await expect(page.getByAltText("Ảnh gốc học sinh")).toBeVisible();
+  await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("Bác sĩ");
+  await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(calls).toBe(1);
+});
+
+test("Tải lại trang yêu cầu nhập lại mã và hộp mã không tràn màn hình", async ({
+  page,
+}) => {
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Nhập mã giáo viên" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Nhập mã giáo viên" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  const bounds = await page.getByRole("dialog").boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 });

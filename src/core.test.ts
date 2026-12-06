@@ -83,6 +83,6 @@ describe("Frontend: cấu hình và gửi ảnh riêng tư", () => {
     const form = options.body as FormData;
     expect(form.get("careerId")).toBe("doctor");
     expect(form.get("consent")).toBe("true");
-    expect(options.headers).toBeUndefined();
+    expect(new Headers(options.headers).has("Content-Type")).toBe(false);
   });
 });

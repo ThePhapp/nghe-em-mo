@@ -24,6 +24,7 @@ Tạo tài khoản, nạp credit và lấy khóa ở [WaveSpeed AI](https://wave
 AI_PROVIDER=wavespeed
 AI_MODEL=wavespeed-ai/flux-2-pro/edit
 WAVESPEED_API_KEY=your-server-api-key
+TEACHER_ACCESS_CODE=replace-with-your-private-teacher-code
 AI_TIMEOUT=120000
 MAX_IMAGE_SIZE=10485760
 MAX_GENERATIONS_PER_DAY=100
@@ -33,6 +34,16 @@ AI_UNIT_PRICE_USD=0.06
 Khởi động lại backend sau khi đổi cấu hình. Không dùng biến `VITE_` cho khóa. Không cần Fal.ai hoặc Gemini, không có SDK Google tạo ảnh. Mặc định `AI_PROVIDER=mock`, kể cả khi đã điền key; chỉ bật dịch vụ thật khi chủ động đổi cấu hình. Mock dùng Sharp tạo PNG có nhãn **MOCK — ẢNH MÔ PHỎNG**, không đổi khuôn mặt/trang phục/bối cảnh và không gọi nhà cung cấp AI. Nó vẫn đi qua backend ứng dụng để kiểm tra toàn bộ luồng miễn phí.
 
 Theo [tài liệu model chính thức](https://wavespeed.ai/docs/docs-api/wavespeed-ai/flux-2-pro/edit), giá tham khảo là **0,06 USD/ảnh**. `AI_UNIT_PRICE_USD` cho phép cập nhật ước tính; không phải hóa đơn thực tế. Mỗi yêu cầu chỉ tạo một ảnh, không có LLM tạo prompt, không tự đổi model và không tự retry. Thời gian hiển thị được đo từ backend (gồm xử lý, tải ảnh, hàng đợi nhà cung cấp, nhận kết quả và dọn task), không giả phần trăm/thời gian hoàn thành. Mục tiêu 5–15 giây không được bảo đảm.
+
+## Mã truy cập giáo viên
+
+Đặt `TEACHER_ACCESS_CODE` trong `.env` khi chạy local, hoặc **Environment** của backend Render. Dùng mã riêng khó đoán từ **12–256 ký tự**, không có khoảng trắng đầu/cuối. Không dùng mã mẫu trong tài liệu. Biến này chỉ nằm ở server: **không thêm tiền tố `VITE_`, không đặt trên Vercel, không commit `.env`**. `render.yaml` đã khai báo biến dạng nhập riêng (`sync: false`). Khởi động/deploy lại backend sau khi đặt hoặc đổi mã.
+
+Giáo viên bấm biểu tượng chìa khóa ở đầu trang hoặc bấm **Tạo ảnh / Tạo tất cả** để nhập mã. Nhập đúng mở quyền tạo ảnh trong tối đa **8 giờ**; bấm **Khóa lại** để thu hồi phiên ở backend. Tải lại/đóng trang làm mất token trong trình duyệt và cần nhập lại (token cũ ở server tự hết hạn sau tối đa 8 giờ). Mã chỉ gửi một lần khi đăng nhập qua HTTPS; token ngẫu nhiên được giữ trong bộ nhớ trang, không lưu cookie/localStorage/sessionStorage hoặc URL. Backend chỉ giữ hash token, không lưu ảnh kèm phiên. Ảnh và nghề đang chọn không mất khi nhập sai/hủy đăng nhập/hết phiên.
+
+Backend bắt buộc xác thực cho **cả WaveSpeed và Mock**. Thiếu cấu hình mã trả `503 TEACHER_ACCESS_NOT_CONFIGURED`; thiếu/giả/hết hạn phiên trả `401 TEACHER_AUTH_REQUIRED` trước khi nhận ảnh qua Multer hoặc gọi provider. `GET /api/ping` và `/api/health` vẫn công khai để cron/Render kiểm tra, không trả mã/token. Nhập sai 10 lần từ cùng kết nối mạng hoặc 30 lần toàn backend trong 15 phút sẽ bị giới hạn (`429`, có `Retry-After`). Không tin `X-Forwarded-For` do client gửi; khi đứng sau proxy Render, nhiều người có thể dùng chung hạn mức mạng. Có tối đa 256 phiên cùng lúc. Các giới hạn và phiên chỉ nằm trong bộ nhớ một tiến trình; restart/deploy thu hồi toàn bộ phiên và đặt lại bộ đếm. Khi chạy nhiều instance cần kho phiên/giới hạn dùng chung. Mã chung không phải tài khoản riêng: chỉ chia sẻ cho giáo viên; đổi mã và restart để thu hồi toàn bộ quyền đã cấp.
+
+API xác thực: `POST /api/teacher/login` nhận JSON `{ "code": "..." }` trả `{token,expiresAt}`; `GET /api/teacher/session` kiểm tra phiên; `POST /api/teacher/logout` thu hồi phiên. Hai API sau, API tạo ảnh và polling cần header `Authorization: Bearer <token>`. Polling chỉ cho phép phiên đã tạo ảnh đó. CORS cho phép header Authorization với đúng frontend được cấu hình. Hết phiên/lỗi mạng không tự gửi lại yêu cầu tạo ảnh; nhập lại mã rồi chủ động bấm tạo khi cần.
 
 ## Giao thức đã triển khai
 
@@ -45,7 +56,7 @@ Base URL cố định: `https://api.wavespeed.ai/api/v3`.
 5. Đọc `data.outputs[0]`, mặc định [base64 không có tiền tố](https://wavespeed.ai/docs/base64-output). Nếu nhà cung cấp trả URL, tải về từ backend, giới hạn dung lượng, từ chối mạng nội bộ và redirect. Trình duyệt chỉ nhận PNG cùng nguồn, không nhận URL tham chiếu/kết quả của nhà cung cấp.
 6. Sau khi task kết thúc, gọi [POST /predictions/delete](https://wavespeed.ai/docs/delete-task) với `{ids:[id]}` một lần để yêu cầu xóa. Thất bại dọn task không làm mất ảnh đã tạo; đây không phải API hủy task đang chạy.
 
-Lỗi khóa/quyền, hết credit, giới hạn lượt, timeout, upload, tạo ảnh thất bại hoặc kết quả hỏng được chuyển thành thông báo tiếng Việt không lộ phản hồi nhạy cảm. Timeout/mất mạng có thể xảy ra sau khi nhà cung cấp tiếp nhận và tính phí: kiểm tra lịch sử WaveSpeed trước khi tự bấm tạo lại. App không tự gửi lại. Chặn đồng thời ở giao diện và backend; token chống lặp giữ 24 giờ trong bộ nhớ, giới hạn ngày cũng trong bộ nhớ (đặt lại khi khởi động server). Khi triển khai nhiều instance, cần kho giới hạn/token dùng chung và xác thực người dùng ở tầng triển khai; không mở server này trực tiếp cho Internet không giới hạn.
+Lỗi khóa/quyền, hết credit, giới hạn lượt, timeout, upload, tạo ảnh thất bại hoặc kết quả hỏng được chuyển thành thông báo tiếng Việt không lộ phản hồi nhạy cảm. Timeout/mất mạng có thể xảy ra sau khi nhà cung cấp tiếp nhận và tính phí: kiểm tra lịch sử WaveSpeed trước khi tự bấm tạo lại. App không tự gửi lại. Chặn đồng thời ở giao diện và backend; token chống lặp giữ 24 giờ trong bộ nhớ, giới hạn ngày cũng trong bộ nhớ (đặt lại khi khởi động server). Khi triển khai nhiều instance, cần kho giới hạn/token/phiên dùng chung.
 
 ## Quyền riêng tư và độ giống khuôn mặt
 
@@ -77,6 +88,7 @@ Biến môi trường Render:
 | `AI_PROVIDER`             | `wavespeed` (`mock` nếu muốn kiểm thử không tính phí)               |
 | `AI_MODEL`                | `wavespeed-ai/flux-2-pro/edit`                                      |
 | `WAVESPEED_API_KEY`       | Khóa WaveSpeed thật, nhập tại Render                                |
+| `TEACHER_ACCESS_CODE`     | Mã riêng cho giáo viên, 12–256 ký tự; chỉ đặt tại backend             |
 | `ALLOWED_ORIGINS`         | URL frontend Vercel chính xác, ví dụ `https://ten-du-an.vercel.app` |
 | `AI_TIMEOUT`              | `120000`                                                            |
 | `MAX_IMAGE_SIZE`          | `10485760`                                                          |
@@ -119,7 +131,7 @@ Mở URL Vercel trên máy tính/điện thoại; thêm ảnh và chọn nghề 
 - HTTP 401 từ WaveSpeed: thay khóa tại Render; không phải lỗi Vercel/CORS. `.env` trên máy không tự đồng bộ lên Render.
 - Backend chưa phản hồi ngay: [Render Free có thể ngủ sau 15 phút không hoạt động và mất khoảng một phút để khởi động lại](https://render.com/docs/free). Chờ health hoạt động rồi thử; không bấm tạo liên tục. Ứng dụng không tự gửi lại yêu cầu tạo ảnh.
 
-CORS không phải đăng nhập và không ngăn được script gọi trực tiếp API. Giới hạn lượt/token hiện chỉ ở bộ nhớ một instance, đặt lại khi restart/deploy; dùng một instance khi thử nghiệm. Khi mở cho nhiều lớp/người dùng công khai, cần bổ sung xác thực và bộ đếm dùng chung trước khi mở rộng. Ảnh không được lưu vào disk/database ứng dụng; chính sách lưu giữ của WaveSpeed vẫn áp dụng.
+CORS không phải đăng nhập và không ngăn được script gọi trực tiếp API; backend kiểm tra phiên giáo viên riêng trước khi tạo ảnh. Giới hạn lượt/token/phiên hiện chỉ ở bộ nhớ một instance, đặt lại khi restart/deploy; dùng một instance khi thử nghiệm. Khi mở rộng cần bộ đếm và kho phiên dùng chung. Ảnh không được lưu vào disk/database ứng dụng; chính sách lưu giữ của WaveSpeed vẫn áp dụng.
 
 Tài liệu nền tảng: [Render Web Services và PORT](https://render.com/docs/web-services), [Blueprint](https://render.com/docs/blueprint-spec), [Vite trên Vercel](https://vercel.com/docs/frameworks/frontend/vite), [biến môi trường Vite](https://vite.dev/guide/env-and-mode).
 
@@ -153,6 +165,7 @@ Theo [Render Free](https://render.com/docs/free), request HTTP đến định k�
 - `server/wavespeed-service.mjs`: upload, edit, polling, nhận ảnh và yêu cầu dọn task.
 - `server/generation-controller.mjs`, `image-processing.mjs`, `errors.mjs`: đồng ý, kiểm tra ảnh, trạng thái, chống trùng, giới hạn, đo thời gian/ước tính chi phí và xử lý lỗi.
 - `src/App.tsx`: giữ bố cục và thao tác hiện tại, tải PNG/ZIP.
+- `server/teacher-access.mjs`, `src/services/teacher-access.ts`, `src/components/TeacherAccess.tsx`: mã giáo viên, phiên có hạn, thu hồi và giới hạn đăng nhập sai.
 
 ## Kiểm tra
 

@@ -28,6 +28,8 @@ import JSZip from "jszip";
 import { inspectPhoto } from "./services/image-quality";
 import { apiUrl } from "./services/api";
 import { BackendStatus } from "./components/BackendStatus";
+import { useTeacherAccess } from "./components/TeacherAccess";
+import { hasTeacherSession } from "./services/teacher-access";
 
 const phaseText = {
   preparing: "Đang chuẩn bị ảnh của bạn…",
@@ -83,6 +85,7 @@ export default function App() {
   const selectedIndex = students.findIndex((s) => s.id === selected?.id);
   const done = students.filter((s) => s.result && s.blob);
   const busy = !!progress;
+  const { ensureAccess, accessControl } = useTeacherAccess(busy);
   const hold = useCallback((url: string) => {
     resources.current.add(url);
     return url;
@@ -277,8 +280,10 @@ export default function App() {
     const queue = all ? [...current.current] : selected ? [selected] : [];
     let count = 0;
     try {
+      if (!(await ensureAccess())) return;
       for (let i = 0; i < queue.length; i++) {
         if (!mounted.current) break;
+        if (!hasTeacherSession()) break;
         setProgress({ current: i + 1, total: queue.length });
         if (await generate(queue[i])) count++;
       }
@@ -350,6 +355,7 @@ export default function App() {
           <p>Thêm ảnh, chọn nghề và cùng em khám phá ước mơ.</p>
         </div>
         <BackendStatus />
+        {accessControl}
       </header>
       <main>
         <div className="workspace-toolbar">

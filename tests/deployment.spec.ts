@@ -10,6 +10,7 @@ test.beforeAll(async () => {
   const app = createApp(
     readConfig({
       AI_PROVIDER: "mock",
+      TEACHER_ACCESS_CODE: "test-teacher-code-only",
       ALLOWED_ORIGINS: "http://localhost:5173",
     }),
   );
@@ -41,6 +42,14 @@ test("Hai origin thực: preflight, upload, metadata, PNG và polling", async ({
     ).json();
     if (ping.ok !== true || ping.status !== "ok")
       throw new Error("Cross-origin ping failed");
+    const login = await fetch(base + "/api/teacher/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: "test-teacher-code-only" }),
+    });
+    const session = await login.json();
+    if (!login.ok) throw new Error("Teacher login failed");
+    const authorization = { Authorization: `Bearer ${session.token}` };
     const canvas = document.createElement("canvas");
     canvas.width = 100;
     canvas.height = 125;
@@ -57,12 +66,13 @@ test("Hai origin thực: preflight, upload, metadata, PNG và polling", async ({
     // JSON content type forces browser CORS preflight; malformed upload stays free.
     const response = await fetch(base + "/api/generate-career-image", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { ...authorization, "Content-Type": "application/json" },
       body: "{}",
     });
     const error = await response.json();
     const created = await fetch(base + "/api/generate-career-image", {
       method: "POST",
+      headers: authorization,
       body: form,
     });
     const metadata = JSON.parse(
@@ -70,7 +80,9 @@ test("Hai origin thực: preflight, upload, metadata, PNG và polling", async ({
     );
     const png = new Uint8Array(await created.arrayBuffer());
     const status = await (
-      await fetch(base + "/api/generation-status/" + token)
+      await fetch(base + "/api/generation-status/" + token, {
+        headers: authorization,
+      })
     ).json();
     return {
       status: created.status,

@@ -7,7 +7,7 @@ import type {
 } from "../types";
 import { cropImage, toBlob } from "../image";
 import { careers } from "../careers";
-import { apiUrl } from "../services/api";
+import { teacherFetch } from "../services/teacher-access";
 
 const phases = new Set([
   "preparing",
@@ -28,8 +28,8 @@ export class ApiImageProvider implements ImageProvider {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
       try {
-        const response = await fetch(
-          apiUrl("/api/generation-status/" + requestToken),
+        const response = await teacherFetch(
+          "/api/generation-status/" + requestToken,
           {
             signal: polling.signal,
             cache: "no-store",
@@ -65,7 +65,7 @@ export class ApiImageProvider implements ImageProvider {
       form.append("consent", input.consent ? "true" : "false");
       onProgress("submitting");
       void poll();
-      const response = await fetch(apiUrl("/api/generate-career-image"), {
+      const response = await teacherFetch("/api/generate-career-image", {
         method: "POST",
         body: form,
         signal: AbortSignal.timeout(650000),
