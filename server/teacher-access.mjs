@@ -2,7 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { failure } from "./errors.mjs";
 
 const digest = (value) => createHash("sha256").update(value).digest();
-const SESSION_MS = 8 * 60 * 60 * 1000;
+const SESSION_MS = 24 * 60 * 60 * 1000;
 const WINDOW_MS = 15 * 60 * 1000;
 
 export function createTeacherAccess(config, { authNow = Date.now } = {}) {

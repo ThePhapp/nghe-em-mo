@@ -76,11 +76,12 @@ describe("Mã giáo viên: kiểm tra thật tại backend, không gọi AI", ()
     ).toBe(400);
     expect((await login(app, "x".repeat(3000))).status).toBe(400);
   });
-  it("Phiên ngẫu nhiên hết hạn sau 8 giờ, logout thu hồi ở server, restart/đổi mã thu hồi phiên cũ", async () => {
+  it("Phiên ngẫu nhiên hết hạn sau 24 giờ, logout thu hồi ở server, restart/đổi mã thu hồi phiên cũ", async () => {
     let now = Date.now();
     const app = createApp(config, { authNow: () => now });
     const first = await login(app);
     const second = await login(app);
+    expect(first.body.expiresAt - now).toBe(24 * 60 * 60 * 1000);
     expect(first.body.token).toMatch(/^[a-f0-9]{64}$/);
     expect(first.body.token).not.toBe(second.body.token);
     expect(first.headers["cache-control"]).toBe("no-store");
@@ -98,7 +99,15 @@ describe("Mã giáo viên: kiểm tra thật tại backend, không gọi AI", ()
       ).status,
     ).toBe(200);
     expect((await status()).status).toBe(401);
-    now += 8 * 60 * 60 * 1000;
+    now += 24 * 60 * 60 * 1000 - 1;
+    expect(
+      (
+        await request(app)
+          .get("/api/teacher/session")
+          .auth(second.body.token, { type: "bearer" })
+      ).status,
+    ).toBe(200);
+    now += 1;
     expect(
       (
         await request(app)

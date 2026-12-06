@@ -19,6 +19,19 @@ export function useTeacherAccess(disabled: boolean) {
   const resolver = useRef<((allowed: boolean) => void) | undefined>(undefined);
   const request = useRef<AbortController | undefined>(undefined);
   const loginLock = useRef(false);
+  useEffect(() => {
+    if (!hasTeacherSession()) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    // A Render restart or changed code invalidates restored tokens at the server.
+    void teacherFetch("/api/teacher/session", { signal: controller.signal })
+      .catch(() => {})
+      .finally(() => clearTimeout(timer));
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, []);
   useEffect(
     () => () => {
       request.current?.abort();
@@ -167,7 +180,8 @@ export function useTeacherAccess(disabled: boolean) {
             >
               <p>
                 Nhập mã do giáo viên quản lý để sử dụng chức năng tạo ảnh. Phiên
-                có hiệu lực tối đa 8 giờ và kết thúc khi tải lại trang.
+                có hiệu lực tối đa 24 giờ và được giữ khi tải lại trang trong
+                cùng tab.
               </p>
               <label className="field">
                 Mã giáo viên

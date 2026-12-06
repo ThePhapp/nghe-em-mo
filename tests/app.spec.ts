@@ -82,12 +82,15 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({
       json: {
         token: "a".repeat(64),
-        expiresAt: Date.now() + 8 * 60 * 60 * 1000,
+        expiresAt: Date.now() + 24 * 60 * 60 * 1000,
       },
     }),
   );
   await page.route("**/api/teacher/logout", (route) =>
     route.fulfill({ json: { ok: true } }),
+  );
+  await page.route("**/api/teacher/session", (route) =>
+    route.fulfill({ json: { expiresAt: Date.now() + 24 * 60 * 60 * 1000 } }),
   );
   // API giả lập hoàn toàn; không phát sinh phí WaveSpeed.
   await page.route("**/api/ping", (route) =>
@@ -565,15 +568,6 @@ test("Metadata Mock phân biệt kết quả và thời gian thực bên ngoài 
     route.fulfill({ json: { ready: true, isMock: true, provider: "mock" } }),
   );
   await page.reload();
-  await page
-    .getByRole("button", { name: "Nhập mã giáo viên", exact: true })
-    .click();
-  await page
-    .getByLabel("Mã giáo viên", { exact: true })
-    .fill("test-teacher-code-only");
-  await page
-    .getByRole("button", { name: "Mở quyền tạo ảnh", exact: true })
-    .click();
   await expect(page.locator(".mode-note")).toContainText("MOCK");
   await page.route("**/api/generate-career-image", async (route) => {
     const image = await photo(page);
@@ -769,9 +763,32 @@ test("Phiên bị thu hồi: dừng hàng đợi, không tự gửi lại, giữ
   expect(calls).toBe(1);
 });
 
-test("Tải lại trang yêu cầu nhập lại mã và hộp mã không tràn màn hình", async ({
+test("Tải lại giữ phiên giáo viên, xóa ảnh; khóa lại xóa phiên và hộp mã không tràn màn hình", async ({
   page,
 }) => {
+  await ready(page);
+  const stored = await page.evaluate(() =>
+    sessionStorage.getItem("career-teacher-session"),
+  );
+  expect(stored).not.toContain("test-teacher-code-only");
+  expect(JSON.parse(stored!).token).toBe("a".repeat(64));
+  let logins = 0;
+  page.on("request", (req) => {
+    if (req.url().endsWith("/api/teacher/login")) logins++;
+  });
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Khóa phiên giáo viên" }),
+  ).toBeVisible();
+  await expect(page.getByAltText("Ảnh gốc học sinh")).toHaveCount(0);
+  await ready(page);
+  await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
+  await expect(page.locator(".preview-panel > img")).toBeVisible();
+  expect(logins).toBe(0);
+  await page.getByRole("button", { name: "Khóa phiên giáo viên" }).click();
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("career-teacher-session")),
+  ).toBeNull();
   await page.reload();
   await expect(
     page.getByRole("button", { name: "Nhập mã giáo viên" }),
@@ -786,4 +803,42 @@ test("Tải lại trang yêu cầu nhập lại mã và hộp mã không tràn m
   const bounds = await page.getByRole("dialog").boundingBox();
   expect(bounds!.x).toBeGreaterThanOrEqual(0);
   expect(bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+});
+
+test("Phiên được lưu hết hạn hoặc bị server thu hồi sẽ yêu cầu nhập lại", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const saved = JSON.parse(sessionStorage.getItem("career-teacher-session")!);
+    saved.expiresAt = Date.now() - 1000;
+    sessionStorage.setItem("career-teacher-session", JSON.stringify(saved));
+  });
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Nhập mã giáo viên" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("career-teacher-session")),
+  ).toBeNull();
+  await page.getByRole("button", { name: "Nhập mã giáo viên" }).click();
+  await page
+    .getByLabel("Mã giáo viên", { exact: true })
+    .fill("test-teacher-code-only");
+  await page
+    .getByRole("button", { name: "Mở quyền tạo ảnh", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.route("**/api/teacher/session", (route) =>
+    route.fulfill({
+      status: 401,
+      json: { error: { code: "TEACHER_AUTH_REQUIRED" } },
+    }),
+  );
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Nhập mã giáo viên" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("career-teacher-session")),
+  ).toBeNull();
 });
