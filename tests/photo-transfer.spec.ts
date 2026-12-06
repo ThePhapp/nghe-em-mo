@@ -256,3 +256,138 @@ test("Mất mạng khi gửi giữ ảnh để thử lại, không tự gửi tr
     await phoneContext.close();
   }
 });
+
+test("Dấu X giữ QR cũ hoạt động; mở lại tạo QR mới và cả hai nhận đúng học sinh", async ({
+  browser,
+  context,
+  page,
+}) => {
+  await connect(context);
+  await login(page);
+  await chooseCareer(page, "Bác sĩ");
+  const firstCreated = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/photo-transfers") &&
+      response.request().method() === "POST",
+  );
+  const firstLink = await pairing(page);
+  const first = await (await firstCreated).json();
+  const closed: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().endsWith("/close")) closed.push(req.url());
+  });
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Đóng", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(closed.some((url) => url.includes(first.id))).toBe(false);
+  await page
+    .getByRole("button", { name: "Thêm học sinh", exact: true })
+    .click();
+  await chooseCareer(page, "Phi công");
+  const secondLink = await pairing(page);
+  expect(secondLink).not.toBe(firstLink);
+  const phones = await browser.newContext({ ...devices["iPhone 13"] });
+  await connect(phones);
+  const firstPhone = await phones.newPage();
+  const secondPhone = await phones.newPage();
+  try {
+    await firstPhone.goto(firstLink);
+    await firstPhone
+      .getByLabel("Chọn ảnh gửi lên máy tính")
+      .setInputFiles({
+        name: "first.png",
+        mimeType: "image/png",
+        buffer: photo,
+      });
+    await firstPhone.getByRole("button", { name: "Gửi lên máy tính" }).click();
+    await expect(
+      firstPhone.getByRole("heading", { name: "Đã gửi ảnh!" }),
+    ).toBeVisible();
+    await expect
+      .poll(() => closed.some((url) => url.includes(first.id)))
+      .toBe(true);
+    // Receiving an old hidden QR must not dismiss the new QR or change the selected student.
+    await expect(
+      page.getByRole("link", { name: "Mở trang gửi ảnh" }),
+    ).toHaveAttribute("href", secondLink);
+    await expect(page.locator(".student-tab.selected")).toContainText(
+      "Học sinh 2",
+    );
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Đóng", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Học sinh 1", exact: true }).click();
+    await expect(page.getByAltText("Ảnh gốc học sinh")).toBeVisible();
+    const firstImage = await page
+      .getByAltText("Ảnh gốc học sinh")
+      .getAttribute("src");
+    await expect(page.locator(".career-choice")).toHaveAttribute(
+      "data-career",
+      "Bác sĩ",
+    );
+    await page.getByRole("button", { name: "Học sinh 2", exact: true }).click();
+    await expect(page.getByAltText("Ảnh gốc học sinh")).toHaveCount(0);
+    await secondPhone.goto(secondLink);
+    await secondPhone
+      .getByLabel("Chọn ảnh gửi lên máy tính")
+      .setInputFiles({
+        name: "second.png",
+        mimeType: "image/png",
+        buffer: photo,
+      });
+    await secondPhone.getByRole("button", { name: "Gửi lên máy tính" }).click();
+    await expect(page.getByAltText("Ảnh gốc học sinh")).toBeVisible();
+    await expect(page.locator(".career-choice")).toHaveAttribute(
+      "data-career",
+      "Phi công",
+    );
+    await page.getByRole("button", { name: "Học sinh 1", exact: true }).click();
+    await expect(page.getByAltText("Ảnh gốc học sinh")).toHaveAttribute(
+      "src",
+      firstImage!,
+    );
+  } finally {
+    await phones.close();
+  }
+});
+
+test("Đóng phiên mới chỉ hủy QR mới, QR cũ đã ẩn vẫn gửi được", async ({
+  browser,
+  context,
+  page,
+}) => {
+  await connect(context);
+  await login(page);
+  const oldLink = await pairing(page);
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Đóng", exact: true })
+    .click();
+  const newLink = await pairing(page);
+  await page
+    .getByRole("button", { name: "Đóng phiên nhận ảnh", exact: true })
+    .click();
+  const phones = await browser.newContext({ ...devices["iPhone 13"] });
+  await connect(phones);
+  const phone = await phones.newPage();
+  try {
+    await phone.goto(newLink);
+    await expect(phone.getByRole("alert")).toContainText("đã đóng");
+    await phone.goto(oldLink);
+    await phone
+      .getByLabel("Chọn ảnh gửi lên máy tính")
+      .setInputFiles({
+        name: "still-valid.png",
+        mimeType: "image/png",
+        buffer: photo,
+      });
+    await phone.getByRole("button", { name: "Gửi lên máy tính" }).click();
+    await expect(page.getByAltText("Ảnh gốc học sinh")).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  } finally {
+    await phones.close();
+  }
+});

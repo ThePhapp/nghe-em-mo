@@ -66,7 +66,8 @@ export default function App() {
   }>();
   const [zipBusy, setZipBusy] = useState(false);
   const [drag, setDrag] = useState(false);
-  const [transfer, setTransfer] = useState<PhotoTransfer>();
+  const [transfers, setTransfers] = useState<PhotoTransfer[]>([]);
+  const [visibleTransfer, setVisibleTransfer] = useState<string>();
   const [uploadMenu, setUploadMenu] = useState<string>();
   const [openingTransfer, setOpeningTransfer] = useState(false);
   const transferLock = useRef(false);
@@ -151,6 +152,9 @@ export default function App() {
     const s = current.current.find((s) => s.id === id);
     release(s?.image);
     release(s?.result);
+    transfers
+      .filter((transfer) => transfer.studentId === id)
+      .forEach((transfer) => closeTransfer(transfer.id));
     setStudents((list) => list.filter((s) => s.id !== id));
     setToast("Đã xóa học sinh khỏi phiên làm việc.");
   }
@@ -182,7 +186,10 @@ export default function App() {
         setToast("Máy chủ trả phiên nhận ảnh không hợp lệ.");
         return;
       }
-      if (mounted.current) setTransfer({ ...data, studentId });
+      if (mounted.current) {
+        setTransfers((transfers) => [...transfers, { ...data, studentId }]);
+        setVisibleTransfer(data.id);
+      }
     } catch {
       if (mounted.current)
         setToast(
@@ -193,13 +200,15 @@ export default function App() {
       if (mounted.current) setOpeningTransfer(false);
     }
   }
-  function closeTransfer() {
-    if (transfer)
-      void teacherFetch(`/api/photo-transfers/${transfer.id}/close`, {
-        method: "POST",
-        keepalive: true,
-      }).catch(() => {});
-    setTransfer(undefined);
+  function closeTransfer(id: string) {
+    void teacherFetch(`/api/photo-transfers/${id}/close`, {
+      method: "POST",
+      keepalive: true,
+    }).catch(() => {});
+    setTransfers((transfers) =>
+      transfers.filter((transfer) => transfer.id !== id),
+    );
+    setVisibleTransfer((visible) => (visible === id ? undefined : visible));
   }
   async function receive(files: FileList | File[], id: string) {
     const items = Array.from(files);
@@ -731,23 +740,27 @@ export default function App() {
           }}
         />
       )}
-      {transfer && (
+      {transfers.map((transfer) => (
         <PhoneReceiver
+          key={transfer.id}
           transfer={transfer}
-          close={closeTransfer}
+          visible={visibleTransfer === transfer.id}
+          hide={() => setVisibleTransfer(undefined)}
+          close={() => closeTransfer(transfer.id)}
           receive={async (file) => {
             if (
               !current.current.some(
                 (student) => student.id === transfer.studentId,
               )
             ) {
-              closeTransfer();
+              closeTransfer(transfer.id);
               return false;
             }
             const received = await receive([file], transfer.studentId);
             if (received) {
-              setActiveId(transfer.studentId);
-              closeTransfer();
+              if (visibleTransfer === transfer.id)
+                setActiveId(transfer.studentId);
+              closeTransfer(transfer.id);
               setToast(
                 "Đã nhận ảnh từ điện thoại. Chọn nghề rồi bấm tạo ảnh để khám phá ước mơ.",
               );
@@ -755,7 +768,7 @@ export default function App() {
             return received;
           }}
         />
-      )}
+      ))}
       {uploadMenu && (
         <Modal title="Tải ảnh lên" close={() => setUploadMenu(undefined)}>
           <div className="upload-methods">

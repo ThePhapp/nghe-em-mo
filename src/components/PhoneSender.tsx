@@ -12,7 +12,17 @@ import { readPhoto } from "../image";
 import { Camera } from "./Camera";
 
 export function PhoneSender() {
-  const token = window.location.hash.slice(1);
+  const [fragment, setFragment] = useState(() => window.location.hash);
+  useEffect(() => {
+    const changed = () => setFragment(window.location.hash);
+    window.addEventListener("hashchange", changed);
+    return () => window.removeEventListener("hashchange", changed);
+  }, []);
+  // Scanning another QR in the same tab must start with a clean form and camera.
+  return <PhoneSenderForm key={fragment} token={fragment.slice(1)} />;
+}
+
+function PhoneSenderForm({ token }: { token: string }) {
   const [state, setState] = useState<
     "checking" | "ready" | "sending" | "done" | "closed"
   >("checking");

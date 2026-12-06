@@ -12,10 +12,14 @@ export type PhotoTransfer = {
 };
 export function PhoneReceiver({
   transfer,
+  visible,
+  hide,
   close,
   receive,
 }: {
   transfer: PhotoTransfer;
+  visible: boolean;
+  hide: () => void;
   close: () => void;
   receive: (file: File) => Promise<boolean>;
 }) {
@@ -28,6 +32,13 @@ export function PhoneReceiver({
   const [copied, setCopied] = useState(false);
   const receiveRef = useRef(receive);
   receiveRef.current = receive;
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!visible && Date.now() >= transfer.expiresAt) closeRef.current();
+  }, [visible, transfer.expiresAt]);
   const url = `${window.location.origin}${window.location.pathname}?gui-anh=1#${transfer.uploadToken}`;
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(
     window.location.hostname,
@@ -53,10 +64,11 @@ export function PhoneReceiver({
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
     const controller = new AbortController();
-    const clock = setInterval(
-      () => setRemaining(Math.max(0, transfer.expiresAt - Date.now())),
-      1000,
-    );
+    const clock = setInterval(() => {
+      const remaining = Math.max(0, transfer.expiresAt - Date.now());
+      setRemaining(remaining);
+      if (!remaining && !visibleRef.current) closeRef.current();
+    }, 1000);
     async function poll() {
       if (!alive || Date.now() >= transfer.expiresAt) return;
       try {
@@ -76,6 +88,7 @@ export function PhoneReceiver({
             data?.error?.message ||
               "Phiên nhận ảnh không còn hoạt động. Hãy đóng và tạo mã mới.",
           );
+          if (!visibleRef.current) closeRef.current();
           return;
         }
         if (data.status === "ready") {
@@ -120,9 +133,11 @@ export function PhoneReceiver({
       window.removeEventListener("pagehide", leaving);
     };
   }, [transfer.id, transfer.expiresAt]);
+  // Keep this component mounted and polling when only the QR dialog is hidden.
+  if (!visible) return null;
   const seconds = Math.ceil(remaining / 1000);
   return (
-    <Modal title="Nhận ảnh từ điện thoại" close={close}>
+    <Modal title="Nhận ảnh từ điện thoại" close={hide}>
       <div className="phone-receiver">
         <p>
           Dùng điện thoại quét mã QR, chụp hoặc chọn ảnh rồi bấm gửi. Ảnh sẽ
@@ -193,6 +208,7 @@ export function PhoneReceiver({
             {error}
           </p>
         )}
+        <small>Dấu × chỉ ẩn khung; phiên vẫn nhận ảnh đến khi hết hạn.</small>
         <button className="secondary" onClick={close}>
           Đóng phiên nhận ảnh
         </button>
