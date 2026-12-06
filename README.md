@@ -53,6 +53,76 @@ Cần đánh dấu đồng ý sử dụng ảnh trước khi tạo. Ảnh chỉ 
 
 Với chế độ thật, **WaveSpeed nhận ảnh tham chiếu**. Theo [chính sách lưu giữ](https://wavespeed.ai/docs/data-retention-policy), media tạo ra có thể được giữ tối đa 7 ngày; một số metadata/log phục vụ thanh toán, bảo mật có thể được giữ lâu hơn. Việc yêu cầu xóa task không bảo đảm xóa ngay mọi bản sao/CDN hoặc ảnh upload. Không cam kết nhà cung cấp không lưu/không huấn luyện nếu chưa có thỏa thuận xác nhận; giáo viên cần xem chính sách trước khi xin đồng ý và sử dụng ảnh học sinh. Model chỉnh sửa có thể thay đổi nét mặt: không có bảo đảm giữ danh tính tuyệt đối, cần xem kết quả trước khi dùng.
 
+## Deploy: Vercel (frontend) + Render (backend)
+
+Repo: `https://github.com/ThePhapp/nghe-em-mo`. Hai dịch vụ dùng chung repo, Root Directory để `.`. Cấu hình đã có trong `vercel.json` và `render.yaml`; Node.js dùng nhánh 22.x. Không commit `.env` hoặc upload file này lên GitHub.
+
+Luồng production: trình duyệt mở frontend Vercel → gọi trực tiếp backend Render qua HTTPS → backend gọi WaveSpeed. Ảnh upload tối đa 10 MB và thời gian đợi AI không đi qua Vercel Functions. Camera dùng HTTPS do nền tảng cấp.
+
+### 1. Chuẩn bị mã trên GitHub
+
+Commit thay đổi và đẩy nhánh triển khai lên repo. Vercel/Render chỉ nhìn thấy commit đã được push. Kiểm tra không có `.env` trong commit. Nếu chưa muốn công khai, dùng repo private và cấp quyền truy cập cho hai nền tảng.
+
+### 2. Backend trên Render
+
+Mở Render → **New → Blueprint**, chọn repo và nhánh có file `render.yaml`. Hoặc **New → Web Service**, runtime Node, Build Command `npm ci`, Start Command `npm start`, Health Check Path `/api/health`. Không chạy `npm run build` cho backend riêng. Chọn **Free** khi thử nghiệm; Blueprint mặc định dùng Free và không tạo database/disk.
+
+Biến môi trường Render:
+
+| Biến                      | Giá trị                                                             |
+| ------------------------- | ------------------------------------------------------------------- |
+| `NODE_ENV`                | `production`                                                        |
+| `NODE_VERSION`            | `22`                                                                |
+| `API_HOST`                | `0.0.0.0`                                                           |
+| `AI_PROVIDER`             | `wavespeed` (`mock` nếu muốn kiểm thử không tính phí)               |
+| `AI_MODEL`                | `wavespeed-ai/flux-2-klein-4b/edit`                                 |
+| `WAVESPEED_API_KEY`       | Khóa WaveSpeed thật, nhập tại Render                                |
+| `ALLOWED_ORIGINS`         | URL frontend Vercel chính xác, ví dụ `https://ten-du-an.vercel.app` |
+| `AI_TIMEOUT`              | `120000`                                                            |
+| `MAX_IMAGE_SIZE`          | `10485760`                                                          |
+| `MAX_GENERATIONS_PER_DAY` | `100`, có thể giảm khi thử                                          |
+| `AI_UNIT_PRICE_USD`       | `0.012`                                                             |
+
+Render tự cấp `PORT`, backend ưu tiên biến này. Không đặt `API_PORT=3001` để ghi đè cổng nền tảng. Sau deploy, lấy URL backend do Render **thực sự cấp**, ví dụ `https://ten-backend.onrender.com`. Mở `<URL-backend>/api/health`: cần HTTP 200, `provider: "wavespeed"`, `isMock: false`, `ready: true`. `ready: true` chỉ chứng minh có cấu hình khóa, không xác nhận khóa còn hợp lệ hoặc còn credit.
+
+Nếu chưa có URL frontend, có thể tạo project Vercel trước để lấy domain production rồi điền vào Render, hoặc bổ sung `ALLOWED_ORIGINS` sau đó. Các URL ví dụ ở đây chưa phải dịch vụ đã deploy.
+
+### 3. Frontend trên Vercel
+
+Vercel → **Add New → Project** → Import repo. Framework **Vite**, Install Command `npm ci`, Build Command `npm run build`, Output Directory `dist` (đã khai báo trong `vercel.json`). Chọn Node.js 22.x.
+
+Chỉ cần biến môi trường này trên Vercel:
+
+```dotenv
+VITE_API_BASE_URL=https://URL-BACKEND-THAT.onrender.com
+```
+
+Thay URL ví dụ bằng URL backend Render thực tế. **Không thêm `/api`**, không dùng `localhost`, không đưa API key lên Vercel hoặc biến `VITE_*`. URL backend là thông tin công khai, không phải bí mật. Deploy lại sau mỗi lần đổi `VITE_API_BASE_URL` vì Vite gắn giá trị khi build.
+
+### 4. Nối hai tên miền
+
+Copy domain production Vercel thực tế vào `ALLOWED_ORIGINS` ở Render và khởi động/deploy lại backend. Giá trị chỉ chứa origin, không có đường dẫn hoặc ký tự `*`:
+
+```dotenv
+ALLOWED_ORIGINS=https://ten-du-an.vercel.app,https://ten-mien-rieng.vn
+```
+
+Nếu dùng Preview Deployment, thêm **đúng URL preview cần thử**, không mở toàn bộ `*.vercel.app`. Backend hỗ trợ preflight và cho frontend đọc `X-Generation-Metadata`, vì thế thời gian/chi phí vẫn hiển thị khi hai dịch vụ khác tên miền. Domain chưa được cho phép sẽ bị từ chối trước khi gửi ảnh tới WaveSpeed.
+
+### 5. Kiểm tra sau deploy
+
+Mở URL Vercel trên máy tính/điện thoại; thêm ảnh và chọn nghề không được gọi API tạo ảnh. Xác nhận đồng ý rồi chủ động tạo một ảnh (tính phí nếu `wavespeed`), kiểm tra ảnh, thời gian, tải PNG/ZIP. Đổi ảnh phải bỏ kết quả cũ. Thử camera và đóng camera để xác nhận dừng luồng. Nếu muốn thử miễn phí toàn bộ luồng trước, tạm dùng `AI_PROVIDER=mock` ở Render rồi đổi lại `wavespeed`.
+
+- Lỗi CORS/403: kiểm tra `ALLOWED_ORIGINS` trùng origin Vercel hiện tại, gồm đúng `https://` và tên miền preview/production.
+- Gọi `/api` trên domain Vercel, trả HTML hoặc 404: thiếu/sai `VITE_API_BASE_URL`; sửa và redeploy frontend.
+- Render không mở cổng: giữ host `0.0.0.0`, dùng `PORT` nền tảng và lệnh `npm start`.
+- HTTP 401 từ WaveSpeed: thay khóa tại Render; không phải lỗi Vercel/CORS. `.env` trên máy không tự đồng bộ lên Render.
+- Backend chưa phản hồi ngay: [Render Free có thể ngủ sau 15 phút không hoạt động và mất khoảng một phút để khởi động lại](https://render.com/docs/free). Chờ health hoạt động rồi thử; không bấm tạo liên tục. Ứng dụng không tự gửi lại yêu cầu tạo ảnh.
+
+CORS không phải đăng nhập và không ngăn được script gọi trực tiếp API. Giới hạn lượt/token hiện chỉ ở bộ nhớ một instance, đặt lại khi restart/deploy; dùng một instance khi thử nghiệm. Khi mở cho nhiều lớp/người dùng công khai, cần bổ sung xác thực và bộ đếm dùng chung trước khi mở rộng. Ảnh không được lưu vào disk/database ứng dụng; chính sách lưu giữ của WaveSpeed vẫn áp dụng.
+
+Tài liệu nền tảng: [Render Web Services và PORT](https://render.com/docs/web-services), [Blueprint](https://render.com/docs/blueprint-spec), [Vite trên Vercel](https://vercel.com/docs/frameworks/frontend/vite), [biến môi trường Vite](https://vite.dev/guide/env-and-mode).
+
 ## Các module
 
 - `src/components/Camera.tsx`, `CropEditor.tsx`, `src/image.ts`: camera, cắt/xoay, xử lý ảnh trong trình duyệt.

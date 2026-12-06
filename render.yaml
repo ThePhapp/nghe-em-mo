@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: hoa-than-nghe-nghiep-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: API_HOST
+        value: 0.0.0.0
+      - key: AI_PROVIDER
+        value: wavespeed
+      - key: AI_MODEL
+        value: wavespeed-ai/flux-2-klein-4b/edit
+      - key: WAVESPEED_API_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: AI_TIMEOUT
+        value: "120000"
+      - key: MAX_IMAGE_SIZE
+        value: "10485760"
+      - key: MAX_GENERATIONS_PER_DAY
+        value: "100"
+      - key: AI_UNIT_PRICE_USD
+        value: "0.012"
