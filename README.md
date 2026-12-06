@@ -125,6 +125,8 @@ Tài liệu nền tảng: [Render Web Services và PORT](https://render.com/docs
 
 ### Ping định kỳ bằng cron-job.org
 
+Frontend có biểu tượng kết nối ở góc trên: đang kiểm tra / đã kết nối / mất kết nối. Bấm để kiểm tra lại. Trình duyệt gọi `/api/ping` qua `VITE_API_BASE_URL` ngay khi mở trang và mỗi 30 giây khi trang đang hiển thị, timeout 10 giây; tạm dừng kiểm tra định kỳ khi ẩn trang và kiểm tra lại khi quay về hoặc có mạng trở lại. Đây là trạng thái kết nối backend, không xác nhận API key/credit hoặc khả năng tạo ảnh của WaveSpeed. Kiểm tra không gửi ảnh và không gọi AI. Ping cho phép CORS công khai vì chỉ trả dữ liệu liveness; các API ảnh vẫn giới hạn origin như trước.
+
 Backend có endpoint công khai **`GET /api/ping`**, trả HTTP 200 và JSON `{"ok":true,"status":"ok"}` với `Cache-Control: no-store`. Endpoint không gọi WaveSpeed, không cần API key, không tạo phiên ảnh hoặc sử dụng hạn mức tạo ảnh. `HEAD /api/ping` cũng được hỗ trợ. Cơ chế kiểm tra origin của các API ảnh vẫn giữ nguyên; cron gọi từ máy chủ nên không cần thêm cron-job.org vào `ALLOWED_ORIGINS`.
 
 Sau khi push mã mới và deploy lại Render, vào [console.cron-job.org](https://console.cron-job.org/), tạo cronjob:

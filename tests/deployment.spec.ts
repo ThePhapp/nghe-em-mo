@@ -36,6 +36,11 @@ test("Hai origin thực: preflight, upload, metadata, PNG và polling", async ({
   );
   await page.goto("/");
   const result = await page.evaluate(async (base) => {
+    const ping = await (
+      await fetch(base + "/api/ping", { cache: "no-store" })
+    ).json();
+    if (ping.ok !== true || ping.status !== "ok")
+      throw new Error("Cross-origin ping failed");
     const canvas = document.createElement("canvas");
     canvas.width = 100;
     canvas.height = 125;

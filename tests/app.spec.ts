@@ -79,6 +79,9 @@ const streamsStopped = (page: Page) =>
 
 test.beforeEach(async ({ page }) => {
   // API giả lập hoàn toàn; không phát sinh phí WaveSpeed.
+  await page.route("**/api/ping", (route) =>
+    route.fulfill({ json: { ok: true, status: "ok" } }),
+  );
   await page.route("**/api/health", (route) =>
     route.fulfill({
       json: {
@@ -568,4 +571,64 @@ test("Metadata Mock phân biệt kết quả và thời gian thực bên ngoài 
   );
   await expect(page.locator(".generation-info")).toContainText("1,234 giây");
   await expect(page.locator(".preview-panel")).toHaveText("");
+});
+
+test("Biểu tượng máy chủ báo kết nối, mất kết nối và phục hồi mà không mất ảnh", async ({
+  page,
+}) => {
+  await ready(page);
+  await expect(page.locator(".backend-status")).toHaveClass(/\bconnected\b/);
+  let connected = false;
+  await page.route("**/api/ping", (route) =>
+    connected
+      ? route.fulfill({ json: { ok: true, status: "ok" } })
+      : route.abort(),
+  );
+  await page.getByRole("button", { name: /Máy chủ: đã kết nối/ }).click();
+  await expect(page.locator(".backend-status")).toHaveClass(/\bdisconnected\b/);
+  await expect(
+    page.getByRole("button", { name: /Máy chủ: mất kết nối/ }),
+  ).toBeEnabled();
+  await expect(page.getByAltText("Ảnh gốc học sinh")).toBeVisible();
+  await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("Bác sĩ");
+  connected = true;
+  await page.getByRole("button", { name: /Máy chủ: mất kết nối/ }).click();
+  await expect(
+    page.getByRole("button", { name: /Máy chủ: đã kết nối/ }),
+  ).toBeEnabled();
+});
+
+test("Tự kiểm tra máy chủ định kỳ, tạm dừng khi ẩn và kiểm tra khi quay lại", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let pings = 0;
+  await page.route("**/api/ping", async (route) => {
+    pings++;
+    await route.fulfill({ json: { ok: true, status: "ok" } });
+  });
+  await page.reload();
+  await expect(page.locator(".backend-status")).toHaveClass(/\bconnected\b/);
+  const initial = pings;
+  await page.clock.fastForward(30000);
+  await expect.poll(() => pings).toBeGreaterThan(initial);
+  await expect(page.locator(".backend-status")).toHaveClass(/\bconnected\b/);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const hiddenCount = pings;
+  await page.clock.fastForward(60000);
+  expect(pings).toBe(hiddenCount);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: false,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(() => pings).toBeGreaterThan(hiddenCount);
 });

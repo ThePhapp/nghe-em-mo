@@ -27,6 +27,7 @@ import { Camera } from "./components/Camera";
 import JSZip from "jszip";
 import { inspectPhoto } from "./services/image-quality";
 import { apiUrl } from "./services/api";
+import { BackendStatus } from "./components/BackendStatus";
 
 const phaseText = {
   preparing: "Đang chuẩn bị ảnh của bạn…",
@@ -344,10 +345,11 @@ export default function App() {
         <div className="brand-mark">
           <Sparkles size={24} />
         </div>
-        <div>
+        <div className="brand-copy">
           <h1>Hóa thân Nghề nghiệp</h1>
           <p>Thêm ảnh, chọn nghề và cùng em khám phá ước mơ.</p>
         </div>
+        <BackendStatus />
       </header>
       <main>
         <div className="workspace-toolbar">

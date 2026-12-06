@@ -96,6 +96,51 @@ input::placeholder {
   line-height: 1.7;
   margin-top: 6px;
 }
+.brand-copy {
+  flex: 1;
+  min-width: 0;
+}
+.backend-status {
+  min-height: 42px;
+  flex-shrink: 0;
+  padding: 10px 12px;
+  border: 1px solid #ffffff20;
+  border-radius: 10px;
+  background: #ffffff08;
+  color: #c9d5f2;
+  font-size: 12px;
+}
+.backend-status.connected {
+  color: #9be1bb;
+  border-color: #9be1bb35;
+  background: #9be1bb0a;
+}
+.backend-status.disconnected {
+  color: #ffc1ab;
+  border-color: #ffc1ab35;
+  background: #ffc1ab0a;
+}
+.backend-status:disabled {
+  opacity: 1;
+  cursor: progress;
+}
+.backend-status:not(:disabled):hover {
+  background: #ffffff12;
+}
+@media (max-width: 760px) {
+  .backend-status {
+    width: 42px;
+    padding: 10px;
+  }
+  .backend-status span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 .workspace-toolbar {
   display: flex;
   align-items: center;

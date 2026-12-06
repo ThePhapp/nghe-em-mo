@@ -49,6 +49,7 @@ describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () =>
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ ok: true, status: "ok" });
       expect(res.headers["cache-control"]).toBe("no-store");
+      expect(res.headers["access-control-allow-origin"]).toBe("*");
       expect(res.text).not.toContain(config.apiKey);
     }
     expect((await request(app).head("/api/ping")).status).toBe(200);

@@ -13,6 +13,8 @@ export function createApp(config, dependencies = {}) {
   app.get("/api/ping", (_req, res) => {
     res.set("Cache-Control", "no-store");
     res.set("X-Content-Type-Options", "nosniff");
+    // Only public liveness data. Allow the Vercel frontend to check Render directly.
+    res.set("Access-Control-Allow-Origin", "*");
     res.json({ ok: true, status: "ok" });
   });
   const controller = createGenerationController(config, dependencies);
