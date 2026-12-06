@@ -483,11 +483,15 @@ input::placeholder {
   padding: 13px;
 }
 .uploaded-photo > img {
-  width: 84px;
-  height: 100px;
+  width: 120px;
+  height: 144px;
   flex-shrink: 0;
   object-fit: cover;
   border-radius: 9px;
+}
+.uploaded-photo > div {
+  min-width: 0;
+  flex: 1;
 }
 .uploaded-photo strong {
   font-size: 14px;
@@ -1205,8 +1209,8 @@ dialog::backdrop {
     bottom: 16px;
   }
   .uploaded-photo > img {
-    width: 65px;
-    height: 80px;
+    width: 96px;
+    height: 120px;
   }
   .uploaded-photo {
     gap: 12px;
