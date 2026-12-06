@@ -1,19 +1,18 @@
 import careers from "../shared/careers.json" with { type: "json" };
 
-export const MASTER_PROMPT = `Transform the student in the provided reference image into a realistic career-themed portrait representing their dream profession as a {{profession}}.
+export const MASTER_PROMPT = `Edit image1, the provided reference photograph, into a realistic career-themed photograph of the SAME student exploring the profession of {{profession}}. Use image1 as the identity and appearance reference, not merely as inspiration. Edit the existing person rather than generating a new person.
 
-Preserve the exact facial identity of the original student as closely as possible. Maintain the original facial structure, face shape, eyes, eyebrows, nose, lips, skin tone, hairstyle, age, expression, and all distinctive facial characteristics.
-The student must remain recognizable as the same person in the reference image.
-Do not replace, redesign, beautify, age up, or significantly modify the student's face.
+PRIORITY 1 — PRESERVE THE PERSON
+Preserve the exact facial identity as closely as possible: face shape, head size, facial proportions, eye shape and spacing, eyelids, eyebrows, nose, lips, ears, skin tone, and distinctive natural features visible in image1. Retain natural skin texture, asymmetry, glasses if present, and other identifying details. Keep the original age, youthful appearance, hairstyle, hairline, hair color, expression, gaze direction, and head angle.
+Do not replace, redesign, beautify, age up, or significantly modify the student's face. Do not change ethnicity, gender presentation, body build, or childlike body proportions. Professional clothing does not imply an adult wearer. The result must remain immediately recognizable as the student in image1.
 
-Dress the student in {{outfit}}, with appropriate professional accessories such as {{accessories}}.
-Place the student in {{environment}}, featuring realistic details relevant to the selected profession.
-Maintain the original head angle, facial proportions, and natural expression whenever possible.
+PRIORITY 2 — EDIT CLOTHING AND WORKPLACE
+Replace the original clothing with {{outfit}}, tailored to the student's existing body proportions. Add relevant accessories: {{accessories}}. Set the background in {{environment}}. Use plausible fabric, seams, folds, and materials. Make the occupation readable through clothing, equipment, and surroundings rather than labels or words. Keep tools and props away from the face. If a cap, helmet, mask, glasses, or other requested accessory would obscure facial features or substantially hide the original hairstyle, reposition or omit that accessory. Preserve existing identifying eyewear. Keep the scene safe and age-appropriate; no weapons, hazardous procedures, or distress.
 
-Create a photorealistic, age-appropriate, professional half-body portrait with realistic clothing textures, natural skin texture, balanced composition, soft cinematic lighting, accurate anatomy, and high-quality photographic details.
-Change primarily the clothing, professional accessories, and background while preserving the original student's identity.
-The final image should look like a real photograph of the same student experiencing their dream profession, not a different person or an AI-generated fictional character.
-Avoid facial distortion, identity changes, artificial skin, excessive retouching, incorrect anatomy, extra fingers, duplicate people, text, watermarks, and unnecessary logos.`;
+PRIORITY 3 — NATURAL PHOTOGRAPHIC COMPOSITION
+Create one square photograph with a single student as the main subject. Prefer a waist-up portrait only when compatible with the reference pose; otherwise retain the original framing rather than forcing a new head angle or inventing a different face. Keep the entire head and hair inside the frame, with comfortable headroom. Use a believable workplace background with gentle depth of field, soft natural lighting consistent with the reference face, and realistic shadows where clothing meets the neck. Do not relight or smooth the face so strongly that its features change. Keep anatomy and any visible hands plausible; do not add unnecessary hands or people.
+
+Identity and age preservation take precedence over clothing, props, framing, and aesthetic polish. If an edit conflicts with preserving the student, simplify that edit. The only intended changes are professional clothing, appropriate accessories, and the background. No face replacement, adult transformation, beauty filters, glamour retouching, cartoon style, plastic skin, duplicated faces, extra limbs or fingers, collage, before-and-after panels, captions, text, watermark, or added logos.`;
 
 export function resolveCareer(id, customName) {
   const selected = careers.find((c) => c.id === id);
