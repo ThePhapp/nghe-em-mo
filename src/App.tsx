@@ -36,6 +36,7 @@ import { PhoneReceiver } from "./components/PhoneReceiver";
 import type { PhotoTransfer } from "./components/PhoneReceiver";
 import { Modal } from "./components/Modal";
 import { CareerPicker } from "./components/CareerPicker";
+import { EmptyPreview } from "./components/EmptyPreview";
 
 const phaseText = {
   preparing: "Đang chuẩn bị ảnh của bạn…",
@@ -646,21 +647,7 @@ export default function App() {
                   alt={`Thẻ minh họa nghề ${selected.career}`}
                 />
               ) : (
-                <div
-                  className="empty-preview"
-                  role="status"
-                  aria-label={
-                    selected.status === "generating"
-                      ? "Đang tạo ảnh"
-                      : "Chưa có ảnh kết quả"
-                  }
-                >
-                  {selected.status === "generating" ? (
-                    <LoaderCircle size={44} className="spin" />
-                  ) : (
-                    <ImagePlus size={52} strokeWidth={1.3} />
-                  )}
-                </div>
+                <EmptyPreview generating={selected.status === "generating"} />
               )}
             </section>
           </div>

@@ -826,33 +826,180 @@ input::placeholder {
 .empty-preview {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at center, #ffffff 0%, #edf2fc 85%);
-  color: #a5b5d7;
   display: flex;
+/* Illustration for the empty result frame; generated images still fill the panel. */
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  text-align: center;
-  padding: 0;
+  gap: clamp(12px, 3vw, 30px);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 20% 18%, #dceaff 0%, transparent 52%),
+    radial-gradient(ellipse at 88% 85%, #fff1cf 0%, transparent 48%), #f5f8ff;
 }
-.empty-preview > svg {
-  box-sizing: content-box;
-  padding: 24px;
-  border-radius: 28px;
+.empty-preview::before {
+  content: "";
+  position: absolute;
+  inset: 18px;
+  border: 1px dashed #9fb5df55;
+  border-radius: 15px;
+  pointer-events: none;
+}
+.preview-dream {
+  position: relative;
+  width: min(65%, 310px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+.preview-orbit {
+  position: absolute;
+  inset: 4%;
+  border: 1px dashed #aabbe3;
+  border-radius: 50%;
+  transform: rotate(-20deg) scaleY(0.88);
+}
+.preview-portrait {
+  position: relative;
+  width: 58%;
+  padding: 8px;
+  border-radius: 17px;
+  background: #fff;
+  border: 1px solid #fff;
+  transform: rotate(-7deg);
+  box-shadow:
+    0 18px 40px #6687c127,
+    0 3px 8px #6687c114;
+}
+.preview-portrait-image {
+  position: relative;
+  aspect-ratio: 0.95;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 11px;
+  background: linear-gradient(150deg, #eef0ff, #dfeaff);
+  color: #8a9dce;
+}
+.preview-portrait-image > svg {
+  position: relative;
+  width: 55%;
+  height: auto;
+}
+.preview-portrait-halo {
+  position: absolute;
+  width: 110%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffffff70;
+  top: 35%;
+}
+.preview-portrait-lines {
+  display: grid;
+  gap: 6px;
+  padding: 13px 7px 7px;
+}
+.preview-portrait-lines span {
+  height: 5px;
+  width: 65%;
   background: #e7edf9;
-  color: #8299c4;
+  border-radius: 6px;
 }
-.empty-preview h3 {
-  font-size: 16px;
-  font-weight: 500;
-  color: #6c7eaa;
-  line-height: 1.8;
+.preview-portrait-lines span:last-child {
+  width: 40%;
+  background: #eff3fb;
 }
-.empty-preview p {
-  font-size: 13px;
-  color: #98a6c3;
-  line-height: 1.8;
-  margin-top: 9px;
+.preview-magic {
+  position: absolute;
+  right: -15px;
+  bottom: 12%;
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  color: #a27527;
+  background: #ffe5a6;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  transform: rotate(7deg);
+}
+.preview-career {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 20%;
+  aspect-ratio: 1;
+  font-size: clamp(23px, 3vw, 35px);
+  border-radius: 24%;
+  border: 3px solid #fff;
+  box-shadow: 0 7px 18px #7e97c31c;
+}
+.career-doctor {
+  left: 0;
+  top: 14%;
+  background: #d5f3e9;
+  transform: rotate(-12deg);
+}
+.career-pilot {
+  right: 0;
+  top: 4%;
+  background: #d9ecff;
+  transform: rotate(13deg);
+}
+.career-artist {
+  right: 0;
+  bottom: 9%;
+  background: #ffe5e9;
+  transform: rotate(10deg);
+}
+.career-teacher {
+  left: 3%;
+  bottom: 3%;
+  background: #fff0c7;
+  transform: rotate(-8deg);
+}
+.preview-star {
+  position: absolute;
+  color: #dcab4e;
+}
+.star-one {
+  left: 25%;
+  top: 0;
+}
+.star-two {
+  right: 20%;
+  bottom: 0;
+  color: #97a9d6;
+}
+.preview-journey {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 1;
+}
+.preview-journey > span {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #ffffffb3;
+  color: #93a6cd;
+  border: 1px solid #dbe5f6;
+}
+.preview-journey > span:nth-of-type(2) {
+  color: #9c91c9;
+}
+.preview-journey > span:last-child {
+  color: #b79b5e;
+}
+.preview-journey i {
+  width: 22px;
+  border-top: 2px dotted #bbc9e5;
+}
+.is-generating .preview-portrait-image {
+  color: #6685db;
 }
 
 figure {
