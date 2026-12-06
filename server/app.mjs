@@ -29,9 +29,47 @@ export function createApp(config, dependencies = {}) {
       } else callback(null, true);
     },
   });
-  app.use("/api", (_req, res, next) => {
+  app.use("/api", (req, res, next) => {
     res.set("Cache-Control", "no-store");
     res.set("X-Content-Type-Options", "nosniff");
+    res.vary("Origin");
+    const origin = req.get("origin");
+    let sameOrigin = false;
+    if (origin) {
+      try {
+        const url = new URL(origin);
+        if (
+          url.origin !== origin ||
+          !["https:", "http:"].includes(url.protocol)
+        )
+          throw new Error();
+        sameOrigin = url.host === req.get("host");
+      } catch {
+        return failure(
+          res,
+          403,
+          "INVALID_ORIGIN",
+          "Nguồn yêu cầu không hợp lệ.",
+        );
+      }
+      if (!sameOrigin && !(config.allowedOrigins || []).includes(origin))
+        return failure(
+          res,
+          403,
+          "INVALID_ORIGIN",
+          "Tên miền này chưa được phép kết nối máy chủ AI.",
+        );
+      res.set("Access-Control-Allow-Origin", origin);
+      res.set("Access-Control-Expose-Headers", "X-Generation-Metadata");
+    }
+    if (req.get("sec-fetch-site") === "cross-site" && !origin)
+      return failure(res, 403, "INVALID_ORIGIN", "Nguồn yêu cầu không hợp lệ.");
+    if (req.method === "OPTIONS") {
+      res.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+      res.set("Access-Control-Allow-Headers", "Content-Type");
+      res.set("Access-Control-Max-Age", "600");
+      return res.sendStatus(204);
+    }
     next();
   });
   app.get("/api/health", (_req, res) =>
@@ -48,32 +86,6 @@ export function createApp(config, dependencies = {}) {
   app.post(
     "/api/generate-career-image",
     (req, res, next) => {
-      try {
-        if (
-          req.get("origin") &&
-          new URL(req.get("origin")).host !== req.get("host")
-        )
-          return failure(
-            res,
-            403,
-            "INVALID_ORIGIN",
-            "Chỉ cho phép tạo ảnh từ trang ứng dụng này.",
-          );
-      } catch {
-        return failure(
-          res,
-          403,
-          "INVALID_ORIGIN",
-          "Nguồn yêu cầu không hợp lệ.",
-        );
-      }
-      if (req.get("sec-fetch-site") === "cross-site")
-        return failure(
-          res,
-          403,
-          "INVALID_ORIGIN",
-          "Nguồn yêu cầu không hợp lệ.",
-        );
       if (config.provider !== "mock" && !config.apiKey)
         return failure(
           res,

@@ -7,6 +7,7 @@ import type {
 } from "../types";
 import { cropImage, toBlob } from "../image";
 import { careers } from "../careers";
+import { apiUrl } from "../services/api";
 
 const phases = new Set([
   "preparing",
@@ -27,10 +28,13 @@ export class ApiImageProvider implements ImageProvider {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
       try {
-        const response = await fetch("/api/generation-status/" + requestToken, {
-          signal: polling.signal,
-          cache: "no-store",
-        });
+        const response = await fetch(
+          apiUrl("/api/generation-status/" + requestToken),
+          {
+            signal: polling.signal,
+            cache: "no-store",
+          },
+        );
         if (response.ok) {
           const data = await response.json();
           if (phases.has(data.phase)) onProgress(data.phase);
@@ -61,7 +65,7 @@ export class ApiImageProvider implements ImageProvider {
       form.append("consent", input.consent ? "true" : "false");
       onProgress("submitting");
       void poll();
-      const response = await fetch("/api/generate-career-image", {
+      const response = await fetch(apiUrl("/api/generate-career-image"), {
         method: "POST",
         body: form,
         signal: AbortSignal.timeout(650000),
@@ -74,7 +78,7 @@ export class ApiImageProvider implements ImageProvider {
             code: data?.error?.code || "API_REQUEST_FAILED",
             message:
               data?.error?.message ||
-              "Không kết nối được máy chủ AI. Hãy chạy npm run dev rồi thử lại.",
+              "Không kết nối được máy chủ AI. Vui lòng kiểm tra kết nối hoặc chờ máy chủ khởi động rồi thử lại.",
           },
         };
       }

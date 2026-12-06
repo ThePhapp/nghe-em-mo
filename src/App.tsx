@@ -26,6 +26,7 @@ import { CropEditor } from "./components/CropEditor";
 import { Camera } from "./components/Camera";
 import JSZip from "jszip";
 import { inspectPhoto } from "./services/image-quality";
+import { apiUrl } from "./services/api";
 
 const phaseText = {
   preparing: "Đang chuẩn bị ảnh của bạn…",
@@ -59,7 +60,10 @@ export default function App() {
   const [service, setService] = useState<{ isMock: boolean; ready: boolean }>();
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/health", { signal: controller.signal, cache: "no-store" })
+    fetch(apiUrl("/api/health"), {
+      signal: controller.signal,
+      cache: "no-store",
+    })
       .then((r) => (r.ok ? r.json() : undefined))
       .then((data) => {
         if (data && typeof data.isMock === "boolean") setService(data);

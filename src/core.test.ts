@@ -2,8 +2,42 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { normalize, safeFilename } from "./careers";
 import { ApiImageProvider } from "./providers/ApiImageProvider";
 import { newStudent } from "./types";
-afterEach(() => vi.unstubAllGlobals());
+import { apiUrl } from "./services/api";
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 describe("Frontend: cấu hình và gửi ảnh riêng tư", () => {
+  it("Gọi đúng backend Render mà không đổi URL ảnh blob", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://career-api.onrender.com/");
+    expect(apiUrl("/api/health")).toBe(
+      "https://career-api.onrender.com/api/health",
+    );
+    const fetcher = vi.fn(async (url: string) => {
+      if (url === "blob:photo")
+        return new Response(new Blob(["reference"], { type: "image/png" }));
+      if (url.includes("/api/generation-status/"))
+        return new Response("{}", { status: 404 });
+      return new Response(
+        JSON.stringify({ error: { code: "TEST", message: "test" } }),
+        { status: 503 },
+      );
+    });
+    vi.stubGlobal("fetch", fetcher);
+    await new ApiImageProvider().generate({
+      ...newStudent(),
+      image: "blob:photo",
+      career: "Bác sĩ",
+      consent: true,
+    });
+    expect(fetcher.mock.calls.some(([url]) => url === "blob:photo")).toBe(true);
+    expect(
+      fetcher.mock.calls.filter(
+        ([url]) =>
+          url === "https://career-api.onrender.com/api/generate-career-image",
+      ),
+    ).toHaveLength(1);
+  });
   it("Tên tệp an toàn và cấu hình độc lập", () => {
     expect(safeFilename("Đặng Minh / Anh:*?", "Bác sĩ")).toBe(
       "dang-minh-anh-bac-si",

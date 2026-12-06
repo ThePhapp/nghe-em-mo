@@ -13,6 +13,39 @@ function number(value, fallback, min, max) {
     throw new Error("Cấu hình số trong .env không hợp lệ.");
   return parsed;
 }
+function origins(value = "") {
+  return [
+    ...new Set(
+      value
+        .split(",")
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+        .map((origin) => {
+          let url;
+          try {
+            url = new URL(origin);
+          } catch {
+            throw new Error(
+              "ALLOWED_ORIGINS phải là danh sách URL đầy đủ, ngăn cách bằng dấu phẩy.",
+            );
+          }
+          if (
+            !["https:", "http:"].includes(url.protocol) ||
+            url.username ||
+            url.password ||
+            url.pathname !== "/" ||
+            url.search ||
+            url.hash ||
+            origin.includes("*")
+          )
+            throw new Error(
+              "ALLOWED_ORIGINS chỉ nhận origin chính xác, không có đường dẫn hoặc ký tự *.",
+            );
+          return url.origin;
+        }),
+    ),
+  ];
+}
 export function readConfig(env = process.env) {
   const provider = env.AI_PROVIDER || "mock";
   if (!["mock", "wavespeed"].includes(provider))
@@ -30,8 +63,11 @@ export function readConfig(env = process.env) {
     unitPrice,
     priceUnit,
     apiKey: (env.WAVESPEED_API_KEY || "").trim(),
-    host: env.API_HOST || "127.0.0.1",
-    port: number(env.API_PORT, 3001, 1, 65535),
+    host:
+      env.API_HOST ||
+      (env.PORT || env.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1"),
+    port: number(env.PORT ?? env.API_PORT, 3001, 1, 65535),
+    allowedOrigins: origins(env.ALLOWED_ORIGINS),
     timeoutMs: number(env.AI_TIMEOUT, 120000, 1000, 600000),
     maxImageSize: number(
       env.MAX_IMAGE_SIZE,

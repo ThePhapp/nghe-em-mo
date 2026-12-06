@@ -39,6 +39,88 @@ const send = (
       contentType: "image/png",
     });
 describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () => {
+  it("Dùng PORT và bind 0.0.0.0 trên Render; giới hạn origin chính xác", () => {
+    expect(
+      readConfig({
+        NODE_ENV: "production",
+        PORT: "10000",
+        API_PORT: "3001",
+        ALLOWED_ORIGINS:
+          "https://classroom.vercel.app, https://classroom.example/",
+      }),
+    ).toMatchObject({
+      host: "0.0.0.0",
+      port: 10000,
+      allowedOrigins: [
+        "https://classroom.vercel.app",
+        "https://classroom.example",
+      ],
+    });
+    expect(() =>
+      readConfig({ ALLOWED_ORIGINS: "https://*.vercel.app" }),
+    ).toThrow();
+    expect(() =>
+      readConfig({ ALLOWED_ORIGINS: "https://classroom.vercel.app/api" }),
+    ).toThrow();
+  });
+  it("Frontend Vercel được upload cross-site, đọc metadata và polling từ Render", async () => {
+    const origin = "https://classroom.vercel.app";
+    const generate = vi.fn().mockResolvedValue(png);
+    const app = createApp(
+      { ...config, allowedOrigins: [origin] },
+      { generate },
+    );
+    const preflight = await request(app)
+      .options("/api/generate-career-image")
+      .set("Origin", origin)
+      .set("Access-Control-Request-Method", "POST")
+      .set("Access-Control-Request-Headers", "Content-Type");
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers["access-control-allow-origin"]).toBe(origin);
+    expect(preflight.headers["access-control-allow-methods"]).toContain("POST");
+    const token = randomUUID();
+    const res = await send(app, { token })
+      .set("Origin", origin)
+      .set("Sec-Fetch-Site", "cross-site");
+    expect(res.status).toBe(200);
+    expect(res.headers["access-control-allow-origin"]).toBe(origin);
+    expect(res.headers["access-control-expose-headers"]).toContain(
+      "X-Generation-Metadata",
+    );
+    expect(res.headers.vary).toContain("Origin");
+    expect(
+      (
+        await request(app)
+          .get("/api/generation-status/" + token)
+          .set("Origin", origin)
+      ).body.phase,
+    ).toBe("done");
+    expect(
+      (await request(app).get("/api/health").set("Origin", origin)).status,
+    ).toBe(200);
+  });
+  it("Từ chối origin giả và vẫn trả CORS cho lỗi API của origin hợp lệ", async () => {
+    const origin = "https://classroom.vercel.app";
+    const generate = vi.fn();
+    const app = createApp(
+      { ...config, apiKey: "", allowedOrigins: [origin] },
+      { generate },
+    );
+    expect(
+      (
+        await request(app)
+          .options("/api/generate-career-image")
+          .set("Origin", "https://classroom.vercel.app.evil.example")
+      ).status,
+    ).toBe(403);
+    expect(
+      (await request(app).get("/api/health").set("Origin", "null")).status,
+    ).toBe(403);
+    const res = await send(app).set("Origin", origin);
+    expect(res.status).toBe(503);
+    expect(res.headers["access-control-allow-origin"]).toBe(origin);
+    expect(generate).not.toHaveBeenCalled();
+  });
   it("Mặc định Mock, model chính xác và không nhận khóa frontend", () => {
     expect(readConfig({})).toMatchObject({
       provider: "mock",
