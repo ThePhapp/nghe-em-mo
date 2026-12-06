@@ -535,7 +535,6 @@ export default function App() {
                     </span>
                     <strong>Kéo thả ảnh vào đây hoặc chọn ảnh</strong>
                     <small>JPG, PNG, WebP · Tối đa 10 MB/ảnh</small>
-                    <small>Có thể chọn nhiều ảnh cùng lúc</small>
                   </button>
                 )}
                 <div className="section-heading career-heading">
