@@ -851,3 +851,7 @@ dialog::backdrop {
   object-fit: cover;
   border-radius: 0;
 }
+.consent-field { display: flex; align-items: flex-start; gap: 10px; margin: 18px 0; font-size: 14px; line-height: 1.5; color: #dfebff; }
+.consent-field input { flex: 0 0 auto; width: 22px; height: 22px; accent-color: #f8cb59; }
+.mode-note, .quality-note, .generation-info { font-size: 13px; line-height: 1.6; margin: 12px 0; overflow-wrap: anywhere; color: #dbe8ff; }
+.mode-note, .quality-note { padding: 10px 12px; background: #ffffff12; border-radius: 8px; color: #ffe5a0; }

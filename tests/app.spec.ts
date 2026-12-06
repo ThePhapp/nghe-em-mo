@@ -28,6 +28,7 @@ async function photo(page: Page) {
 async function ready(page: Page) {
   await page.locator("input[type=file]").setInputFiles(await photo(page));
   await page.getByLabel("Chọn nghề nghiệp").selectOption("Bác sĩ");
+  await page.getByRole("checkbox").check();
 }
 async function fakeCamera(page: Page, error?: string, delayed = false) {
   await page.addInitScript(
@@ -77,7 +78,20 @@ const streamsStopped = (page: Page) =>
   );
 
 test.beforeEach(async ({ page }) => {
-  // Mọi kiểm thử trình duyệt chặn endpoint AI: không dùng key hoặc gọi Google thật.
+  // API giả lập hoàn toàn; không phát sinh phí WaveSpeed.
+  await page.route("**/api/health", (route) =>
+    route.fulfill({
+      json: {
+        ready: true,
+        isMock: false,
+        provider: "wavespeed",
+        model: "wavespeed-ai/flux-2-klein-4b/edit",
+      },
+    }),
+  );
+  await page.route("**/api/generation-status/*", (route) =>
+    route.fulfill({ json: { phase: "generating" } }),
+  );
   await page.route("**/api/generate-career-image", async (route) => {
     const image = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
@@ -91,6 +105,17 @@ test.beforeEach(async ({ page }) => {
     await route.fulfill({
       status: 200,
       contentType: "image/png",
+      headers: {
+        "X-Generation-Metadata": encodeURIComponent(
+          JSON.stringify({
+            provider: "wavespeed",
+            model: "wavespeed-ai/flux-2-klein-4b/edit",
+            isMock: false,
+            elapsedMs: 2500,
+            estimatedCostUsd: 0.012,
+          }),
+        ),
+      },
       body: Buffer.from(image, "base64"),
     });
   });
@@ -145,13 +170,14 @@ test("Thêm nhiều ảnh, nghề riêng, hàng đợi và ZIP thật", async ({
     .locator("input[type=file]")
     .setInputFiles([image, { ...image, name: "ban-thu-hai.png" }]);
   await page.getByLabel("Chọn nghề nghiệp").selectOption("Bác sĩ");
+  await page.getByRole("checkbox").check();
   await page.locator(".student-tab").nth(1).locator("button").first().click();
   await page.getByLabel("Chọn nghề nghiệp").selectOption("Phi công");
   await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("Phi công");
   await page.getByLabel("Chọn nghề nghiệp").selectOption("other");
   await page.getByLabel("Hoặc nhập nghề").fill("Nhà bảo tồn");
+  await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Tạo tất cả" }).click();
-  await expect(page.getByText("Đang tạo 1/2 học sinh")).toBeVisible();
   await expect(page.getByText("2/2 thẻ ảnh đã hoàn thành")).toBeVisible();
   const pending = page.waitForEvent("download");
   await page.getByRole("button", { name: "Tải tất cả dạng ZIP" }).click();
@@ -421,14 +447,14 @@ test("Thiếu API key báo cách điền .env, không tạo kết quả giả ho
         error: {
           code: "MISSING_API_KEY",
           message:
-            "Chưa có API key. Điền GEMINI_API_KEY trong file .env rồi khởi động lại ứng dụng.",
+            "Chưa có API key. Điền WAVESPEED_API_KEY trong file .env rồi khởi động lại ứng dụng.",
         },
       }),
     });
   });
   await ready(page);
   await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("GEMINI_API_KEY");
+  await expect(page.getByRole("alert")).toContainText("WAVESPEED_API_KEY");
   await expect(page.locator(".preview-panel > img")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Tải tất cả dạng ZIP" }),
@@ -449,8 +475,9 @@ test("Gửi đúng ảnh và nghề tới máy chủ, hiện lỗi quota không 
       body: JSON.stringify({
         ok: false,
         error: {
-          code: "GEMINI_QUOTA_EXCEEDED",
-          message: "Google đã giới hạn lượt tạo hoặc hết hạn mức thanh toán.",
+          code: "AI_QUOTA_EXCEEDED",
+          message:
+            "WaveSpeed đã giới hạn lượt tạo hoặc hết hạn mức thanh toán.",
         },
       }),
     });
@@ -459,8 +486,86 @@ test("Gửi đúng ảnh và nghề tới máy chủ, hiện lỗi quota không 
   await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("hạn mức thanh toán");
   expect(body).toContain('name="image"');
-  expect(body).toContain("Bác sĩ");
-  expect(body).toContain("4:5");
+  expect(body).toContain("doctor");
+  expect(body).toContain('name="consent"');
+  expect(body).not.toContain("4:5");
   expect(body).not.toContain("studentName");
-  expect(body).not.toContain("GEMINI_API_KEY");
+  expect(body).not.toContain("WAVESPEED_API_KEY");
+});
+
+test("Chỉ tạo sau khi đồng ý, đổi nghề không gọi API và bấm lặp không tạo trùng", async ({
+  page,
+}) => {
+  let calls = 0;
+  await page.route("**/api/generate-career-image", async (route) => {
+    calls++;
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await route.fulfill({
+      status: 402,
+      json: {
+        error: {
+          code: "AI_CREDIT_EXHAUSTED",
+          message: "Tài khoản API đã hết credit.",
+        },
+      },
+    });
+  });
+  await ready(page);
+  await page.getByRole("checkbox").uncheck();
+  await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("phụ huynh");
+  expect(calls).toBe(0);
+  await page.getByLabel("Chọn nghề nghiệp").selectOption("Phi công");
+  expect(calls).toBe(0);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Tạo ảnh", exact: true }),
+  ).toBeDisabled();
+  await page
+    .getByRole("button", { name: "Tạo ảnh", exact: true })
+    .evaluate((button: HTMLButtonElement) => {
+      button.click();
+      button.click();
+    });
+  await expect(page.getByRole("alert")).toContainText("hết credit");
+  expect(calls).toBe(1);
+  await expect(page.getByAltText("Ảnh gốc học sinh")).toBeVisible();
+  await expect(page.getByLabel("Chọn nghề nghiệp")).toHaveValue("Phi công");
+});
+
+test("Metadata Mock phân biệt kết quả và thời gian thực bên ngoài khung ảnh", async ({
+  page,
+}) => {
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { ready: true, isMock: true, provider: "mock" } }),
+  );
+  await page.reload();
+  await expect(page.locator(".mode-note")).toContainText("MOCK");
+  await page.route("**/api/generate-career-image", async (route) => {
+    const image = await photo(page);
+    await route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      body: image.buffer,
+      headers: {
+        "X-Generation-Metadata": encodeURIComponent(
+          JSON.stringify({
+            provider: "mock",
+            model: "wavespeed-ai/flux-2-klein-4b/edit",
+            isMock: true,
+            elapsedMs: 1234,
+            estimatedCostUsd: 0,
+          }),
+        ),
+      },
+    });
+  });
+  await ready(page);
+  await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
+  await expect(page.locator(".generation-info")).toContainText(
+    "Ảnh mô phỏng (MOCK)",
+  );
+  await expect(page.locator(".generation-info")).toContainText("1,234 giây");
+  await expect(page.locator(".preview-panel")).toHaveText("");
 });

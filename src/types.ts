@@ -19,16 +19,39 @@ export interface CareerImageInput {
   background: string;
   instructions: string;
   crop: Crop;
+  careerId?: string;
+  consent?: boolean;
+}
+export type GenerationPhase =
+  | "preparing"
+  | "uploading"
+  | "submitting"
+  | "queued"
+  | "generating"
+  | "receiving"
+  | "done";
+export interface GenerationMetadata {
+  provider: string;
+  model: string;
+  isMock: boolean;
+  elapsedMs: number;
+  estimatedCostUsd: number | null;
 }
 export type GenerationResult =
-  | { ok: true; blob: Blob }
+  | { ok: true; blob: Blob; metadata?: GenerationMetadata }
   | { ok: false; error: { code: string; message: string } };
 export interface ImageProvider {
-  generate(input: CareerImageInput): Promise<GenerationResult>;
+  generate(
+    input: CareerImageInput,
+    onProgress?: (phase: GenerationPhase) => void,
+  ): Promise<GenerationResult>;
 }
 export interface Student extends Omit<CareerImageInput, "image"> {
   id: string;
   customCareer?: boolean;
+  warnings?: string[];
+  phase?: GenerationPhase;
+  metadata?: GenerationMetadata;
   image?: string;
   result?: string;
   blob?: Blob;
@@ -41,9 +64,10 @@ export const newStudent = (): Student => ({
   career: "",
   age: "Tự động phù hợp",
   style: "Ảnh chân thực",
-  ratio: "4:5",
+  ratio: "1:1",
   background: "",
   instructions: "",
   crop: { ...originalCrop },
+  consent: false,
   status: "empty",
 });

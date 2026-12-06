@@ -25,6 +25,17 @@ import { generateCareerImage } from "./providers";
 import { CropEditor } from "./components/CropEditor";
 import { Camera } from "./components/Camera";
 import JSZip from "jszip";
+import { inspectPhoto } from "./services/image-quality";
+
+const phaseText = {
+  preparing: "Đang chuẩn bị ảnh của bạn…",
+  uploading: "Đang tải ảnh tham chiếu…",
+  submitting: "Đang gửi yêu cầu tạo ảnh…",
+  queued: "Đang chờ WaveSpeed xử lý…",
+  generating: "AI đang tạo hình ảnh nghề nghiệp…",
+  receiving: "Đang nhận kết quả…",
+  done: "Hoàn thành!",
+};
 
 const statusText = {
   empty: "Chưa có ảnh",
@@ -45,6 +56,17 @@ export default function App() {
   }>();
   const [zipBusy, setZipBusy] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [service, setService] = useState<{ isMock: boolean; ready: boolean }>();
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/health", { signal: controller.signal, cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : undefined))
+      .then((data) => {
+        if (data && typeof data.isMock === "boolean") setService(data);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   const input = useRef<HTMLInputElement>(null);
   const targetUpload = useRef("");
   const current = useRef(students);
@@ -90,6 +112,8 @@ export default function App() {
               ...updated,
               result: undefined,
               blob: undefined,
+              metadata: undefined,
+              phase: undefined,
               error: undefined,
               status:
                 updated.image && updated.career.trim() ? "ready" : "empty",
@@ -135,7 +159,21 @@ export default function App() {
         hold(url);
         const old = current.current.find((s) => s.id === studentId);
         release(old?.image);
-        change(studentId, { image: url, crop: { ...originalCrop } });
+        change(studentId, {
+          image: url,
+          crop: { ...originalCrop },
+          consent: false,
+          warnings: undefined,
+        });
+        void inspectPhoto(url)
+          .then(({ warnings }) => {
+            if (
+              mounted.current &&
+              current.current.find((s) => s.id === studentId)?.image === url
+            )
+              change(studentId, { warnings }, false);
+          })
+          .catch(() => {});
       } catch (e) {
         change(
           studentId,
@@ -162,6 +200,18 @@ export default function App() {
       );
       return false;
     }
+    if (!student.consent) {
+      change(
+        student.id,
+        {
+          status: "error",
+          error:
+            "Vui lòng xác nhận đã được phụ huynh/người giám hộ đồng ý sử dụng ảnh.",
+        },
+        false,
+      );
+      return false;
+    }
     release(student.result);
     change(
       student.id,
@@ -170,15 +220,22 @@ export default function App() {
         error: undefined,
         result: undefined,
         blob: undefined,
+        metadata: undefined,
+        phase: "preparing",
       },
       false,
     );
     try {
-      const result = await generateCareerImage({
-        ...student,
-        image: student.image,
-        career: student.career.trim(),
-      });
+      const result = await generateCareerImage(
+        {
+          ...student,
+          image: student.image,
+          career: student.career.trim(),
+        },
+        (phase) => {
+          if (mounted.current) change(student.id, { phase }, false);
+        },
+      );
       if (!mounted.current) return false;
       if (!result.ok) {
         change(
@@ -191,7 +248,12 @@ export default function App() {
       const url = hold(URL.createObjectURL(result.blob));
       change(
         student.id,
-        { status: "done", result: url, blob: result.blob },
+        {
+          status: "done",
+          result: url,
+          blob: result.blob,
+          metadata: result.metadata,
+        },
         false,
       );
       return true;
@@ -213,20 +275,6 @@ export default function App() {
       for (let i = 0; i < queue.length; i++) {
         if (!mounted.current) break;
         setProgress({ current: i + 1, total: queue.length });
-        if (queue[i].image && queue[i].career.trim()) {
-          release(queue[i].result);
-          change(
-            queue[i].id,
-            {
-              status: "generating",
-              result: undefined,
-              blob: undefined,
-              error: undefined,
-            },
-            false,
-          );
-        }
-        await new Promise((resolve) => setTimeout(resolve, 180));
         if (await generate(queue[i])) count++;
       }
       if (mounted.current)
@@ -388,6 +436,8 @@ export default function App() {
                             release(selected.image);
                             change(selected.id, {
                               image: undefined,
+                              consent: false,
+                              warnings: undefined,
                               crop: { ...originalCrop },
                             });
                           }}
@@ -467,6 +517,50 @@ export default function App() {
                   </p>
                 )}
               </fieldset>
+              {!!selected.warnings?.length && (
+                <p className="quality-note">{selected.warnings.join(" ")}</p>
+              )}
+              <label className="consent-field">
+                <input
+                  type="checkbox"
+                  checked={!!selected.consent}
+                  disabled={busy}
+                  onChange={(e) =>
+                    change(selected.id, { consent: e.target.checked }, false)
+                  }
+                />
+                <span>
+                  Tôi đã được phụ huynh/người giám hộ đồng ý sử dụng ảnh
+                  {service?.isMock
+                    ? " trong phiên thử nghiệm."
+                    : " và gửi ảnh tới WaveSpeed AI để tạo ảnh."}
+                </span>
+              </label>
+              {service?.isMock && (
+                <p className="mode-note">
+                  MOCK · Thử miễn phí, chưa thay trang phục hoặc bối cảnh bằng
+                  AI.
+                </p>
+              )}
+              {selected.status === "generating" && (
+                <p className="generation-info" role="status">
+                  {phaseText[selected.phase || "preparing"]}
+                </p>
+              )}
+              {selected.metadata && (
+                <p className="generation-info">
+                  {selected.metadata.isMock
+                    ? "Ảnh mô phỏng (MOCK)"
+                    : "WaveSpeed AI · FLUX.2 Klein 4B Edit"}{" "}
+                  ·{" "}
+                  {(selected.metadata.elapsedMs / 1000).toLocaleString("vi-VN")}{" "}
+                  giây · Ước tính{" "}
+                  {selected.metadata.estimatedCostUsd?.toLocaleString("vi-VN", {
+                    maximumFractionDigits: 4,
+                  }) ?? "chưa rõ"}{" "}
+                  USD
+                </p>
+              )}
               {selected.error && (
                 <p role="alert" className="error">
                   <Info size={17} />
@@ -547,7 +641,7 @@ export default function App() {
                 : `${done.length}/${students.length} thẻ ảnh đã hoàn thành`}
             </strong>
             {progress && (
-              <progress value={progress.current} max={progress.total} />
+              <progress value={progress.current - 1} max={progress.total} />
             )}
           </div>
           <div className="batch-actions">
@@ -580,8 +674,9 @@ export default function App() {
         <footer>
           <p>
             <ShieldCheck size={16} />
-            Khi bấm tạo, ảnh được gửi qua máy chủ đến Google AI để đổi trang
-            phục và bối cảnh. Ứng dụng không lưu ảnh lâu dài.
+            {service?.isMock
+              ? "Mock Mode xử lý ảnh trong bộ nhớ của máy chủ ứng dụng, không gửi tới dịch vụ AI."
+              : "Khi bấm tạo, ảnh được gửi qua máy chủ đến WaveSpeed AI. Ứng dụng không lưu ảnh lâu dài; chính sách lưu giữ của nhà cung cấp vẫn áp dụng."}
           </p>
           <p>
             Chỉ sử dụng ảnh học sinh khi đã được phụ huynh/người giám hộ đồng ý.

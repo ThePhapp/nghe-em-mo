@@ -1,6 +1,8 @@
-import type { CareerImageInput } from "../types";
+import type { CareerImageInput, GenerationPhase } from "../types";
 import { ApiImageProvider } from "./ApiImageProvider";
-// Máy chủ gọi Nano Banana 2.1; không tự chuyển sang Canvas khi AI lỗi hoặc thiếu khóa.
+// Máy chủ chọn WaveSpeed hoặc Mock theo .env; không tự đổi nhà cung cấp khi có lỗi.
 const provider = new ApiImageProvider();
-export const generateCareerImage = (input: CareerImageInput) =>
-  provider.generate(input);
+export const generateCareerImage = (
+  input: CareerImageInput,
+  onProgress?: (phase: GenerationPhase) => void,
+) => provider.generate(input, onProgress);
