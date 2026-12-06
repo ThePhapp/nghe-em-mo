@@ -34,19 +34,12 @@ async function accessToken(app) {
 }
 const send = async (
   app,
-  {
-    career = "doctor",
-    image = png,
-    consent = "true",
-    token = randomUUID(),
-    origin,
-  } = {},
+  { career = "doctor", image = png, token = randomUUID(), origin } = {},
 ) => {
   const pending = request(app)
     .post("/api/generate-career-image")
     .auth(await accessToken(app), { type: "bearer" })
     .field("careerId", career)
-    .field("consent", consent)
     .field("requestToken", token)
     .attach("image", image, {
       filename: "photo.png",
@@ -209,13 +202,10 @@ describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () =>
       JSON.parse(decodeURIComponent(res.headers["x-generation-metadata"])),
     ).toMatchObject({ isMock: true, estimatedCostUsd: 0 });
   });
-  it("Chặn dữ liệu sai, thiếu consent, ảnh hỏng hoặc quá lớn trước khi gọi AI", async () => {
+  it("Chặn dữ liệu sai, ảnh hỏng hoặc quá lớn trước khi gọi AI", async () => {
     const generate = vi.fn();
     const app = createApp(config, { generate });
     expect((await send(app, { career: "" })).status).toBe(400);
-    expect((await send(app, { consent: "false" })).body.error.code).toBe(
-      "CONSENT_REQUIRED",
-    );
     expect(
       (await send(app, { image: Buffer.from("corrupt") })).body.error.code,
     ).toBe("INVALID_IMAGE");

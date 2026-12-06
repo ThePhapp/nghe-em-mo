@@ -62,7 +62,6 @@ test("Hai origin thực: preflight, upload, metadata, PNG và polling", async ({
     form.append("image", blob, "reference.png");
     form.append("careerId", "doctor");
     form.append("requestToken", token);
-    form.append("consent", "true");
     // JSON content type forces browser CORS preflight; malformed upload stays free.
     const response = await fetch(base + "/api/generate-career-image", {
       method: "POST",
@@ -96,7 +95,6 @@ test("Hai origin thực: preflight, upload, metadata, PNG và polling", async ({
       body: (() => {
         const data = new FormData();
         data.append("image", blob, "phone.png");
-        data.append("consent", "true");
         return data;
       })(),
     });

@@ -42,13 +42,6 @@ export function createGenerationController(
         "INVALID_CAREER",
         "Vui lòng chọn nghề hợp lệ hoặc nhập nghề riêng tối đa 80 ký tự.",
       );
-    if (req.body?.consent !== "true")
-      return failure(
-        res,
-        403,
-        "CONSENT_REQUIRED",
-        "Cần xác nhận quyền sử dụng ảnh trước khi tạo.",
-      );
     if (typeof token !== "string" || !/^[a-f0-9-]{36}$/i.test(token))
       return failure(
         res,

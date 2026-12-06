@@ -122,13 +122,6 @@ export function createPhotoTransfer({ transferNow = Date.now } = {}) {
       );
     const input = req.file.buffer;
     req.file.buffer = undefined;
-    if (req.body?.consent !== "true")
-      return failure(
-        res,
-        403,
-        "CONSENT_REQUIRED",
-        "Cần xác nhận quyền sử dụng ảnh trước khi gửi.",
-      );
     let image;
     try {
       image = await prepareImage(input);

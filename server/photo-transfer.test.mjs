@@ -26,15 +26,10 @@ async function teacher(app) {
 }
 const create = (app, token) =>
   request(app).post("/api/photo-transfers").auth(token, { type: "bearer" });
-const send = (
-  app,
-  token,
-  { image = png, consent = "true", mimeType = "image/jpeg" } = {},
-) =>
+const send = (app, token, { image = png, mimeType = "image/jpeg" } = {}) =>
   request(app)
     .post("/api/photo-transfer-upload")
     .set("X-Photo-Transfer", token)
-    .field("consent", consent)
     .attach("image", image, { filename: "photo.jpg", contentType: mimeType });
 
 describe("Chuyển ảnh điện thoại: một ảnh, hết hạn, chỉ bộ nhớ; không AI", () => {
@@ -117,7 +112,7 @@ describe("Chuyển ảnh điện thoại: một ảnh, hết hạn, chỉ bộ n
     expect((await send(app, uploadToken)).status).toBe(410);
     expect(generate).not.toHaveBeenCalled();
   });
-  it("Từ chối ảnh hỏng/quá lớn/sai định dạng/thiếu đồng ý nhưng vẫn cho gửi lại ảnh hợp lệ", async () => {
+  it("Từ chối ảnh hỏng/quá lớn/sai định dạng nhưng vẫn cho gửi lại ảnh hợp lệ", async () => {
     const app = createApp({ ...config, maxImageSize: 1024 });
     const { uploadToken } = (await create(app, await teacher(app))).body;
     expect(
@@ -130,14 +125,6 @@ describe("Chuyển ảnh điện thoại: một ảnh, hết hạn, chỉ bộ n
     expect(
       (await send(app, uploadToken, { mimeType: "image/gif" })).status,
     ).toBe(400);
-    expect(
-      (
-        await send(app, uploadToken, {
-          consent: "false",
-          image: Buffer.from("tiny"),
-        })
-      ).status,
-    ).toBe(403);
     const tiny = await sharp(png).resize(10, 10).png().toBuffer();
     expect(
       (await send(app, uploadToken, { image: tiny, mimeType: "image/png" }))

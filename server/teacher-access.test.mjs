@@ -145,7 +145,6 @@ describe("Mã giáo viên: kiểm tra thật tại backend, không gọi AI", ()
       .post("/api/generate-career-image")
       .auth(a, { type: "bearer" })
       .field("careerId", "doctor")
-      .field("consent", "true")
       .field("requestToken", token)
       .attach("image", png, {
         filename: "photo.png",
