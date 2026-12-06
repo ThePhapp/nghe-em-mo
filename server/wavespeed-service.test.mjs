@@ -66,7 +66,7 @@ describe("WaveSpeed protocol verified against official docs", () => {
     const wrapped = async (...args) => {
       const response = await fetcher(...args);
       if (
-        args[0].includes("/flux-2-pro/edit") ||
+        args[0].includes("/flux-2-klein-9b/edit") ||
         args[0].endsWith("/result")
       ) {
         const payload = await response.json();

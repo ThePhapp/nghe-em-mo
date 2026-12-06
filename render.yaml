@@ -16,7 +16,7 @@ services:
       - key: AI_PROVIDER
         value: wavespeed
       - key: AI_MODEL
-        value: wavespeed-ai/flux-2-pro/edit
+        value: wavespeed-ai/flux-2-klein-9b/edit
       - key: WAVESPEED_API_KEY
         sync: false
       - key: ALLOWED_ORIGINS
@@ -28,4 +28,4 @@ services:
       - key: MAX_GENERATIONS_PER_DAY
         value: "100"
       - key: AI_UNIT_PRICE_USD
-        value: "0.06"
+        value: "0.016"

@@ -85,7 +85,7 @@ test.beforeEach(async ({ page }) => {
         ready: true,
         isMock: false,
         provider: "wavespeed",
-        model: "wavespeed-ai/flux-2-pro/edit",
+        model: "wavespeed-ai/flux-2-klein-9b/edit",
       },
     }),
   );
@@ -109,10 +109,10 @@ test.beforeEach(async ({ page }) => {
         "X-Generation-Metadata": encodeURIComponent(
           JSON.stringify({
             provider: "wavespeed",
-            model: "wavespeed-ai/flux-2-pro/edit",
+            model: "wavespeed-ai/flux-2-klein-9b/edit",
             isMock: false,
             elapsedMs: 2500,
-            estimatedCostUsd: 0.06,
+            estimatedCostUsd: 0.016,
           }),
         ),
       },
@@ -552,7 +552,7 @@ test("Metadata Mock phân biệt kết quả và thời gian thực bên ngoài 
         "X-Generation-Metadata": encodeURIComponent(
           JSON.stringify({
             provider: "mock",
-            model: "wavespeed-ai/flux-2-pro/edit",
+            model: "wavespeed-ai/flux-2-klein-9b/edit",
             isMock: true,
             elapsedMs: 1234,
             estimatedCostUsd: 0,

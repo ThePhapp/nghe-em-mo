@@ -124,9 +124,9 @@ describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () =>
   it("Mặc định Mock, model chính xác và không nhận khóa frontend", () => {
     expect(readConfig({})).toMatchObject({
       provider: "mock",
-      model: "wavespeed-ai/flux-2-pro/edit",
+      model: "wavespeed-ai/flux-2-klein-9b/edit",
       apiKey: "",
-      unitPrice: 0.06,
+      unitPrice: 0.016,
     });
     expect(() => readConfig({ AI_PROVIDER: "gemini" })).toThrow();
     expect(() => readConfig({ AI_MODEL: "wrong" })).toThrow();
@@ -152,7 +152,7 @@ describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () =>
     const meta = JSON.parse(
       decodeURIComponent(res.headers["x-generation-metadata"]),
     );
-    expect(meta).toMatchObject({ isMock: false, estimatedCostUsd: 0.06 });
+    expect(meta).toMatchObject({ isMock: false, estimatedCostUsd: 0.016 });
     expect(meta.elapsedMs).toBeGreaterThanOrEqual(0);
     const input = generate.mock.calls[0][0];
     expect(input.prompt).toContain("Medical doctor");

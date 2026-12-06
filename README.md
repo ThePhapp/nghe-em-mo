@@ -22,17 +22,17 @@ Tạo tài khoản, nạp credit và lấy khóa ở [WaveSpeed AI](https://wave
 
 ```dotenv
 AI_PROVIDER=wavespeed
-AI_MODEL=wavespeed-ai/flux-2-pro/edit
+AI_MODEL=wavespeed-ai/flux-2-klein-9b/edit
 WAVESPEED_API_KEY=your-server-api-key
 AI_TIMEOUT=120000
 MAX_IMAGE_SIZE=10485760
 MAX_GENERATIONS_PER_DAY=100
-AI_UNIT_PRICE_USD=0.06
+AI_UNIT_PRICE_USD=0.016
 ```
 
 Khởi động lại backend sau khi đổi cấu hình. Không dùng biến `VITE_` cho khóa. Không cần Fal.ai hoặc Gemini, không có SDK Google tạo ảnh. Mặc định `AI_PROVIDER=mock`, kể cả khi đã điền key; chỉ bật dịch vụ thật khi chủ động đổi cấu hình. Mock dùng Sharp tạo PNG có nhãn **MOCK — ẢNH MÔ PHỎNG**, không đổi khuôn mặt/trang phục/bối cảnh và không gọi nhà cung cấp AI. Nó vẫn đi qua backend ứng dụng để kiểm tra toàn bộ luồng miễn phí.
 
-Theo [tài liệu model chính thức](https://wavespeed.ai/docs/docs-api/wavespeed-ai/flux-2-pro/edit), giá tham khảo là **0,06 USD/ảnh**. `AI_UNIT_PRICE_USD` cho phép cập nhật ước tính; không phải hóa đơn thực tế. Mỗi yêu cầu chỉ tạo một ảnh, không có LLM tạo prompt, không tự đổi model và không tự retry. Thời gian hiển thị được đo từ backend (gồm xử lý, tải ảnh, hàng đợi nhà cung cấp, nhận kết quả và dọn task), không giả phần trăm/thời gian hoàn thành. Mục tiêu 5–15 giây không được bảo đảm.
+Theo [tài liệu model chính thức](https://wavespeed.ai/docs/docs-api/wavespeed-ai/flux-2-klein-9b/edit), giá tham khảo là **0,016 USD/ảnh**. `AI_UNIT_PRICE_USD` cho phép cập nhật ước tính; không phải hóa đơn thực tế. Mỗi yêu cầu chỉ tạo một ảnh, không có LLM tạo prompt, không tự đổi model và không tự retry. Thời gian hiển thị được đo từ backend (gồm xử lý, tải ảnh, hàng đợi nhà cung cấp, nhận kết quả và dọn task), không giả phần trăm/thời gian hoàn thành. Mục tiêu 5–15 giây không được bảo đảm.
 
 ## Giao thức đã triển khai
 
@@ -40,7 +40,7 @@ Base URL cố định: `https://api.wavespeed.ai/api/v3`.
 
 1. [Upload](https://wavespeed.ai/docs/upload-files-api): `POST /media/uploads` với `{filename,size,content_type}` và Bearer key. Nhận `data.upload.{method,url,headers}` và `data.download_url`.
 2. `PUT` ảnh PNG đã bỏ EXIF tới URL ký sẵn với đúng header trả về; **không đính kèm API key**. Không ghi URL hoặc ảnh vào log.
-3. Một lần `POST /wavespeed-ai/flux-2-pro/edit` với `{prompt,images:[download_url],size:"1024*1024",enable_base64_output:true}`. Ảnh tham chiếu chuẩn hóa tối đa 1536 px; prompt ưu tiên giữ nguyên mặt, tuổi, tóc và biểu cảm, đổi trang phục/phụ kiện/bối cảnh.
+3. Một lần `POST /wavespeed-ai/flux-2-klein-9b/edit` với `{prompt,images:[download_url],size:"1024*1024",enable_base64_output:true}`. Ảnh tham chiếu chuẩn hóa tối đa 1536 px; prompt ưu tiên giữ nguyên mặt, tuổi, tóc và biểu cảm, đổi trang phục/phụ kiện/bối cảnh.
 4. [Polling](https://wavespeed.ai/docs/get-result): `GET /predictions/{id}/result`, cách nhau tối thiểu 2 giây; trạng thái `completed` thành công; `failed`, `cancelled`, `timeout`, `deleted` kết thúc lỗi. Polling lỗi không gửi lại yêu cầu tạo ảnh.
 5. Đọc `data.outputs[0]`, mặc định [base64 không có tiền tố](https://wavespeed.ai/docs/base64-output). Nếu nhà cung cấp trả URL, tải về từ backend, giới hạn dung lượng, từ chối mạng nội bộ và redirect. Trình duyệt chỉ nhận PNG cùng nguồn, không nhận URL tham chiếu/kết quả của nhà cung cấp.
 6. Sau khi task kết thúc, gọi [POST /predictions/delete](https://wavespeed.ai/docs/delete-task) với `{ids:[id]}` một lần để yêu cầu xóa. Thất bại dọn task không làm mất ảnh đã tạo; đây không phải API hủy task đang chạy.
@@ -75,13 +75,13 @@ Biến môi trường Render:
 | `NODE_VERSION`            | `22`                                                                |
 | `API_HOST`                | `0.0.0.0`                                                           |
 | `AI_PROVIDER`             | `wavespeed` (`mock` nếu muốn kiểm thử không tính phí)               |
-| `AI_MODEL`                | `wavespeed-ai/flux-2-pro/edit`                                      |
+| `AI_MODEL`                | `wavespeed-ai/flux-2-klein-9b/edit`                                 |
 | `WAVESPEED_API_KEY`       | Khóa WaveSpeed thật, nhập tại Render                                |
 | `ALLOWED_ORIGINS`         | URL frontend Vercel chính xác, ví dụ `https://ten-du-an.vercel.app` |
 | `AI_TIMEOUT`              | `120000`                                                            |
 | `MAX_IMAGE_SIZE`          | `10485760`                                                          |
 | `MAX_GENERATIONS_PER_DAY` | `100`, có thể giảm khi thử                                          |
-| `AI_UNIT_PRICE_USD`       | `0.06`                                                              |
+| `AI_UNIT_PRICE_USD`       | `0.016`                                                             |
 
 Render tự cấp `PORT`, backend ưu tiên biến này. Không đặt `API_PORT=3001` để ghi đè cổng nền tảng. Sau deploy, lấy URL backend do Render **thực sự cấp**, ví dụ `https://ten-backend.onrender.com`. Mở `<URL-backend>/api/health`: cần HTTP 200, `provider: "wavespeed"`, `isMock: false`, `ready: true`. `ready: true` chỉ chứng minh có cấu hình khóa, không xác nhận khóa còn hợp lệ hoặc còn credit.
 
