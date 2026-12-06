@@ -454,11 +454,11 @@ export default function App() {
                   <h2>
                     <span className="step-number">1</span> Ảnh học sinh
                   </h2>
-                  <span className={`status ${selected.status}`}>
-                    {selected.status === "empty" && selected.image
-                      ? "Chọn nghề để tiếp tục"
-                      : statusText[selected.status]}
-                  </span>
+                  {!(selected.status === "empty" && selected.image) && (
+                    <span className={`status ${selected.status}`}>
+                      {statusText[selected.status]}
+                    </span>
+                  )}
                 </div>
                 <div className="source-buttons">
                   <button
@@ -718,9 +718,6 @@ export default function App() {
             {service?.isMock
               ? "Mock Mode xử lý ảnh trong bộ nhớ của máy chủ ứng dụng, không gửi tới dịch vụ AI."
               : "Khi bấm tạo, ảnh được gửi qua máy chủ đến WaveSpeed AI. Ứng dụng không lưu ảnh lâu dài; chính sách lưu giữ của nhà cung cấp vẫn áp dụng."}
-          </p>
-          <p>
-            Chỉ sử dụng ảnh học sinh khi đã được phụ huynh/người giám hộ đồng ý.
           </p>
         </footer>
       </main>
