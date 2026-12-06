@@ -60,12 +60,12 @@ export function readConfig(env = process.env) {
   const teacherAccessCode = env.TEACHER_ACCESS_CODE || "";
   if (
     teacherAccessCode &&
-    (teacherAccessCode.length < 12 ||
+    (teacherAccessCode.length < 8 ||
       teacherAccessCode.length > 256 ||
       teacherAccessCode.trim() !== teacherAccessCode)
   )
     throw new Error(
-      "TEACHER_ACCESS_CODE cần từ 12 đến 256 ký tự, không có khoảng trắng ở đầu/cuối.",
+      "TEACHER_ACCESS_CODE cần từ 8 đến 256 ký tự, không có khoảng trắng ở đầu/cuối.",
     );
   return {
     teacherAccessCode,

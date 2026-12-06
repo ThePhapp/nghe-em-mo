@@ -37,7 +37,7 @@ Theo [tài liệu model chính thức](https://wavespeed.ai/docs/docs-api/wavesp
 
 ## Mã truy cập giáo viên
 
-Đặt `TEACHER_ACCESS_CODE` trong `.env` khi chạy local, hoặc **Environment** của backend Render. Dùng mã riêng khó đoán từ **12–256 ký tự**, không có khoảng trắng đầu/cuối. Không dùng mã mẫu trong tài liệu. Biến này chỉ nằm ở server: **không thêm tiền tố `VITE_`, không đặt trên Vercel, không commit `.env`**. `render.yaml` đã khai báo biến dạng nhập riêng (`sync: false`). Khởi động/deploy lại backend sau khi đặt hoặc đổi mã.
+Đặt `TEACHER_ACCESS_CODE` trong `.env` khi chạy local, hoặc **Environment** của backend Render. Dùng mã riêng khó đoán từ **8–256 ký tự**, không có khoảng trắng đầu/cuối. Không dùng mã mẫu trong tài liệu. Biến này chỉ nằm ở server: **không thêm tiền tố `VITE_`, không đặt trên Vercel, không commit `.env`**. `render.yaml` đã khai báo biến dạng nhập riêng (`sync: false`). Khởi động/deploy lại backend sau khi đặt hoặc đổi mã.
 
 Giáo viên bấm biểu tượng chìa khóa ở đầu trang hoặc bấm **Tạo ảnh / Tạo tất cả** để nhập mã. Nhập đúng mở quyền tạo ảnh trong tối đa **8 giờ**; bấm **Khóa lại** để thu hồi phiên ở backend. Tải lại/đóng trang làm mất token trong trình duyệt và cần nhập lại (token cũ ở server tự hết hạn sau tối đa 8 giờ). Mã chỉ gửi một lần khi đăng nhập qua HTTPS; token ngẫu nhiên được giữ trong bộ nhớ trang, không lưu cookie/localStorage/sessionStorage hoặc URL. Backend chỉ giữ hash token, không lưu ảnh kèm phiên. Ảnh và nghề đang chọn không mất khi nhập sai/hủy đăng nhập/hết phiên.
 
@@ -88,7 +88,7 @@ Biến môi trường Render:
 | `AI_PROVIDER`             | `wavespeed` (`mock` nếu muốn kiểm thử không tính phí)               |
 | `AI_MODEL`                | `wavespeed-ai/flux-2-pro/edit`                                      |
 | `WAVESPEED_API_KEY`       | Khóa WaveSpeed thật, nhập tại Render                                |
-| `TEACHER_ACCESS_CODE`     | Mã riêng cho giáo viên, 12–256 ký tự; chỉ đặt tại backend             |
+| `TEACHER_ACCESS_CODE`     | Mã riêng cho giáo viên, 8–256 ký tự; chỉ đặt tại backend             |
 | `ALLOWED_ORIGINS`         | URL frontend Vercel chính xác, ví dụ `https://ten-du-an.vercel.app` |
 | `AI_TIMEOUT`              | `120000`                                                            |
 | `MAX_IMAGE_SIZE`          | `10485760`                                                          |
