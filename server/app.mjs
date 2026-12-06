@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { failure } from "./errors.mjs";
 import { createGenerationController } from "./generation-controller.mjs";
 import { createTeacherAccess } from "./teacher-access.mjs";
+import { createPhotoTransfer } from "./photo-transfer.mjs";
 
 export function createApp(config, dependencies = {}) {
   const app = express();
@@ -20,6 +21,7 @@ export function createApp(config, dependencies = {}) {
   });
   const controller = createGenerationController(config, dependencies);
   const access = createTeacherAccess(config, dependencies);
+  const transfer = createPhotoTransfer(dependencies);
   app.locals.generationRecords = controller.records;
   const upload = multer({
     storage: multer.memoryStorage(),
@@ -77,7 +79,10 @@ export function createApp(config, dependencies = {}) {
       return failure(res, 403, "INVALID_ORIGIN", "Nguồn yêu cầu không hợp lệ.");
     if (req.method === "OPTIONS") {
       res.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-      res.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+      res.set(
+        "Access-Control-Allow-Headers",
+        "Content-Type, Authorization, X-Photo-Transfer",
+      );
       res.set("Access-Control-Max-Age", "600");
       return res.sendStatus(204);
     }
@@ -102,7 +107,39 @@ export function createApp(config, dependencies = {}) {
   app.get("/api/teacher/session", access.requireSession, (req, res) =>
     res.json({ expiresAt: req.teacherExpiresAt }),
   );
-  app.post("/api/teacher/logout", access.requireSession, access.logout);
+  app.post(
+    "/api/teacher/logout",
+    access.requireSession,
+    transfer.closeOwner,
+    access.logout,
+  );
+  app.post("/api/photo-transfers", access.requireSession, transfer.create);
+  app.get(
+    "/api/photo-transfers/:id",
+    access.requireSession,
+    transfer.owned,
+    transfer.status,
+  );
+  app.get(
+    "/api/photo-transfers/:id/image",
+    access.requireSession,
+    transfer.owned,
+    transfer.image,
+  );
+  app.post(
+    "/api/photo-transfers/:id/close",
+    access.requireSession,
+    transfer.owned,
+    transfer.close,
+  );
+  app.get("/api/photo-transfer-info", transfer.publicAccess, transfer.status);
+  app.post(
+    "/api/photo-transfer-upload",
+    transfer.publicAccess,
+    transfer.reserve,
+    upload.single("image"),
+    transfer.upload,
+  );
   app.get(
     "/api/generation-status/:token",
     access.requireSession,

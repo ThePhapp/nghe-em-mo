@@ -84,7 +84,37 @@ test("Hai origin thực: preflight, upload, metadata, PNG và polling", async ({
         headers: authorization,
       })
     ).json();
+    const transfer = await (
+      await fetch(base + "/api/photo-transfers", {
+        method: "POST",
+        headers: authorization,
+      })
+    ).json();
+    const uploaded = await fetch(base + "/api/photo-transfer-upload", {
+      method: "POST",
+      headers: { "X-Photo-Transfer": transfer.uploadToken },
+      body: (() => {
+        const data = new FormData();
+        data.append("image", blob, "phone.png");
+        data.append("consent", "true");
+        return data;
+      })(),
+    });
+    const transferred = await fetch(
+      base + `/api/photo-transfers/${transfer.id}/image`,
+      { headers: authorization },
+    );
+    await fetch(base + `/api/photo-transfers/${transfer.id}/close`, {
+      method: "POST",
+      headers: authorization,
+    });
+    const closed = await fetch(base + "/api/photo-transfer-info", {
+      headers: { "X-Photo-Transfer": transfer.uploadToken },
+    });
     return {
+      transferStatus: uploaded.status,
+      transferredType: transferred.headers.get("content-type"),
+      transferClosed: closed.status,
       status: created.status,
       metadata,
       signature: [...png.slice(0, 4)],
@@ -93,6 +123,9 @@ test("Hai origin thực: preflight, upload, metadata, PNG và polling", async ({
     };
   }, backend);
   expect(result).toMatchObject({
+    transferStatus: 200,
+    transferredType: "image/png",
+    transferClosed: 410,
     status: 200,
     metadata: { isMock: true, estimatedCostUsd: 0 },
     signature: [137, 80, 78, 71],
