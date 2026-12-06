@@ -8,6 +8,13 @@ import { createGenerationController } from "./generation-controller.mjs";
 export function createApp(config, dependencies = {}) {
   const app = express();
   app.disable("x-powered-by");
+  // Public liveness endpoint for external schedulers. No AI calls or session data.
+  // Keep outside browser-origin checks: cron-job.org sends server-to-server requests.
+  app.get("/api/ping", (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.set("X-Content-Type-Options", "nosniff");
+    res.json({ ok: true, status: "ok" });
+  });
   const controller = createGenerationController(config, dependencies);
   app.locals.generationRecords = controller.records;
   const upload = multer({

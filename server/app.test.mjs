@@ -39,6 +39,22 @@ const send = (
       contentType: "image/png",
     });
 describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () => {
+  it("Ping công khai hoạt động khi thiếu API key, không gọi AI hoặc tạo phiên", async () => {
+    const generate = vi.fn();
+    const app = createApp({ ...config, apiKey: "" }, { generate });
+    for (const origin of [undefined, "https://console.cron-job.org"]) {
+      const pending = request(app).get("/api/ping");
+      if (origin) pending.set("Origin", origin);
+      const res = await pending;
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ ok: true, status: "ok" });
+      expect(res.headers["cache-control"]).toBe("no-store");
+      expect(res.text).not.toContain(config.apiKey);
+    }
+    expect((await request(app).head("/api/ping")).status).toBe(200);
+    expect(generate).not.toHaveBeenCalled();
+    expect(app.locals.generationRecords).toEqual([]);
+  });
   it("Dùng PORT và bind 0.0.0.0 trên Render; giới hạn origin chính xác", () => {
     expect(
       readConfig({

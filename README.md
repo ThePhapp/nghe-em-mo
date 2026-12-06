@@ -123,6 +123,24 @@ CORS không phải đăng nhập và không ngăn được script gọi trực t
 
 Tài liệu nền tảng: [Render Web Services và PORT](https://render.com/docs/web-services), [Blueprint](https://render.com/docs/blueprint-spec), [Vite trên Vercel](https://vercel.com/docs/frameworks/frontend/vite), [biến môi trường Vite](https://vite.dev/guide/env-and-mode).
 
+### Ping định kỳ bằng cron-job.org
+
+Backend có endpoint công khai **`GET /api/ping`**, trả HTTP 200 và JSON `{"ok":true,"status":"ok"}` với `Cache-Control: no-store`. Endpoint không gọi WaveSpeed, không cần API key, không tạo phiên ảnh hoặc sử dụng hạn mức tạo ảnh. `HEAD /api/ping` cũng được hỗ trợ. Cơ chế kiểm tra origin của các API ảnh vẫn giữ nguyên; cron gọi từ máy chủ nên không cần thêm cron-job.org vào `ALLOWED_ORIGINS`.
+
+Sau khi push mã mới và deploy lại Render, vào [console.cron-job.org](https://console.cron-job.org/), tạo cronjob:
+
+| Mục                      | Giá trị                                            |
+| ------------------------ | -------------------------------------------------- |
+| Tên                      | `Giữ backend Hóa thân Nghề nghiệp hoạt động`       |
+| URL                      | `https://URL-BACKEND-THAT.onrender.com/api/ping`   |
+| Phương thức              | `GET`                                              |
+| Lịch chạy                | Mỗi 5 phút (`*/5 * * * *` nếu dùng biểu thức cron) |
+| Header / body / xác thực | Không cần                                          |
+
+Dùng **URL Render thực tế**, không dùng URL Vercel hoặc localhost. Mở URL ping để kiểm tra HTTP 200 trước, rồi dùng chức năng chạy thử của cron-job.org và bật lịch. Không dùng endpoint `/api/generate-career-image` cho cron. Giữ Health Check Path của Render là `/api/health`; ping chỉ phục vụ kiểm tra tiến trình còn phản hồi, không kiểm tra key/credit WaveSpeed.
+
+Theo [Render Free](https://render.com/docs/free), request HTTP đến định kỳ giúp tránh ngủ do không có lưu lượng trong 15 phút. Lịch ping không bảo đảm hoạt động liên tục khi Render restart, hết hạn mức giờ hoặc cron lỗi; nếu máy chủ đã ngủ, lần đầu có thể cần khoảng một phút để khởi động. Đây là lịch gửi request từ dịch vụ bên ngoài, ứng dụng không tự cài cron hoặc chạy vòng lặp ping ngầm.
+
 ## Các module
 
 - `src/components/Camera.tsx`, `CropEditor.tsx`, `src/image.ts`: camera, cắt/xoay, xử lý ảnh trong trình duyệt.
