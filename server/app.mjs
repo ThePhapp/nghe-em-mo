@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { failure } from "./errors.mjs";
 import { createGenerationController } from "./generation-controller.mjs";
+import { createTeacherAccess } from "./teacher-access.mjs";
 
 export function createApp(config, dependencies = {}) {
   const app = express();
@@ -18,6 +19,7 @@ export function createApp(config, dependencies = {}) {
     res.json({ ok: true, status: "ok" });
   });
   const controller = createGenerationController(config, dependencies);
+  const access = createTeacherAccess(config, dependencies);
   app.locals.generationRecords = controller.records;
   const upload = multer({
     storage: multer.memoryStorage(),
@@ -75,7 +77,7 @@ export function createApp(config, dependencies = {}) {
       return failure(res, 403, "INVALID_ORIGIN", "Nguồn yêu cầu không hợp lệ.");
     if (req.method === "OPTIONS") {
       res.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-      res.set("Access-Control-Allow-Headers", "Content-Type");
+      res.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
       res.set("Access-Control-Max-Age", "600");
       return res.sendStatus(204);
     }
@@ -91,9 +93,24 @@ export function createApp(config, dependencies = {}) {
       timeoutMs: config.timeoutMs,
     }),
   );
-  app.get("/api/generation-status/:token", controller.status);
+  app.post(
+    "/api/teacher/login",
+    access.configured,
+    express.json({ limit: "2kb" }),
+    access.login,
+  );
+  app.get("/api/teacher/session", access.requireSession, (req, res) =>
+    res.json({ expiresAt: req.teacherExpiresAt }),
+  );
+  app.post("/api/teacher/logout", access.requireSession, access.logout);
+  app.get(
+    "/api/generation-status/:token",
+    access.requireSession,
+    controller.status,
+  );
   app.post(
     "/api/generate-career-image",
+    access.requireSession,
     (req, res, next) => {
       if (config.provider !== "mock" && !config.apiKey)
         return failure(
@@ -116,6 +133,16 @@ export function createApp(config, dependencies = {}) {
     app.get("/", (_req, res) => res.sendFile(dist + "/index.html"));
   }
   app.use((error, _req, res, _next) => {
+    if (
+      error.type === "entity.parse.failed" ||
+      error.type === "entity.too.large"
+    )
+      return failure(
+        res,
+        400,
+        "INVALID_ACCESS_REQUEST",
+        "Dữ liệu mã giáo viên không hợp lệ.",
+      );
     if (error.code === "LIMIT_FILE_SIZE")
       return failure(
         res,

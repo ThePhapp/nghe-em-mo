@@ -20,7 +20,7 @@ export function createGenerationController(
   function status(req, res) {
     clean();
     const job = jobs.get(req.params.token);
-    return job
+    return job && job.owner === req.teacherSession
       ? res.json({ phase: job.phase })
       : failure(
           res,
@@ -82,7 +82,11 @@ export function createGenerationController(
         "DAILY_LIMIT_REACHED",
         "Đã đạt giới hạn tạo ảnh trong ngày.",
       );
-    const job = { phase: "preparing", expires: Date.now() + 600000 };
+    const job = {
+      phase: "preparing",
+      expires: Date.now() + 600000,
+      owner: req.teacherSession,
+    };
     jobs.set(token, job);
     active = true;
     const started = performance.now();

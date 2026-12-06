@@ -19,6 +19,8 @@ services:
         value: wavespeed-ai/flux-2-pro/edit
       - key: WAVESPEED_API_KEY
         sync: false
+      - key: TEACHER_ACCESS_CODE
+        sync: false
       - key: ALLOWED_ORIGINS
         sync: false
       - key: AI_TIMEOUT

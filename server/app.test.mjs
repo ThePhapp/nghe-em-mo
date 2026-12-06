@@ -11,6 +11,7 @@ const config = {
   provider: "wavespeed",
   apiKey: "test-only-secret",
   timeoutMs: 1000,
+  teacherAccessCode: "test-teacher-code-only",
 };
 let png;
 beforeAll(async () => {
@@ -20,17 +21,30 @@ beforeAll(async () => {
     .png()
     .toBuffer();
 });
-const send = (
+const tokens = new WeakMap();
+async function accessToken(app) {
+  if (!tokens.has(app)) {
+    const response = await request(app)
+      .post("/api/teacher/login")
+      .send({ code: config.teacherAccessCode });
+    expect(response.status).toBe(200);
+    tokens.set(app, response.body.token);
+  }
+  return tokens.get(app);
+}
+const send = async (
   app,
   {
     career = "doctor",
     image = png,
     consent = "true",
     token = randomUUID(),
+    origin,
   } = {},
-) =>
-  request(app)
+) => {
+  const pending = request(app)
     .post("/api/generate-career-image")
+    .auth(await accessToken(app), { type: "bearer" })
     .field("careerId", career)
     .field("consent", consent)
     .field("requestToken", token)
@@ -38,6 +52,9 @@ const send = (
       filename: "photo.png",
       contentType: "image/png",
     });
+  if (origin) pending.set("Origin", origin).set("Sec-Fetch-Site", "cross-site");
+  return pending;
+};
 describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () => {
   it("Ping công khai hoạt động khi thiếu API key, không gọi AI hoặc tạo phiên", async () => {
     const generate = vi.fn();
@@ -96,9 +113,7 @@ describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () =>
     expect(preflight.headers["access-control-allow-origin"]).toBe(origin);
     expect(preflight.headers["access-control-allow-methods"]).toContain("POST");
     const token = randomUUID();
-    const res = await send(app, { token })
-      .set("Origin", origin)
-      .set("Sec-Fetch-Site", "cross-site");
+    const res = await send(app, { token, origin });
     expect(res.status).toBe(200);
     expect(res.headers["access-control-allow-origin"]).toBe(origin);
     expect(res.headers["access-control-expose-headers"]).toContain(
@@ -109,6 +124,7 @@ describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () =>
       (
         await request(app)
           .get("/api/generation-status/" + token)
+          .auth(await accessToken(app), { type: "bearer" })
           .set("Origin", origin)
       ).body.phase,
     ).toBe("done");
@@ -133,7 +149,7 @@ describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () =>
     expect(
       (await request(app).get("/api/health").set("Origin", "null")).status,
     ).toBe(403);
-    const res = await send(app).set("Origin", origin);
+    const res = await send(app, { origin });
     expect(res.status).toBe(503);
     expect(res.headers["access-control-allow-origin"]).toBe(origin);
     expect(generate).not.toHaveBeenCalled();
@@ -181,7 +197,12 @@ describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () =>
     expect((await request(app).get("/.env")).status).toBe(404);
   });
   it("Mock miễn phí trả ảnh PNG 1024 và metadata phân biệt", async () => {
-    const res = await send(createApp(readConfig({})));
+    const res = await send(
+      createApp({
+        ...readConfig({}),
+        teacherAccessCode: config.teacherAccessCode,
+      }),
+    );
     expect(res.status).toBe(200);
     expect((await sharp(res.body).metadata()).width).toBe(1024);
     expect(
@@ -206,6 +227,7 @@ describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () =>
       (
         await request(app)
           .post("/api/generate-career-image")
+          .auth(await accessToken(app), { type: "bearer" })
           .attach("image", png, { filename: "x.gif", contentType: "image/gif" })
       ).status,
     ).toBe(400);
@@ -250,7 +272,11 @@ describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () =>
     const first = send(app, { token }).then((r) => r);
     await started;
     expect(
-      (await request(app).get("/api/generation-status/" + token)).body.phase,
+      (
+        await request(app)
+          .get("/api/generation-status/" + token)
+          .auth(await accessToken(app), { type: "bearer" })
+      ).body.phase,
     ).toBe("generating");
     expect((await send(app)).body.error.code).toBe("SERVER_BUSY");
     finish(png);

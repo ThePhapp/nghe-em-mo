@@ -1,0 +1,169 @@
+import { describe, expect, it, vi } from "vitest";
+import request from "supertest";
+import sharp from "sharp";
+import { randomUUID } from "node:crypto";
+import { createApp } from "./app.mjs";
+import { readConfig } from "./config.mjs";
+
+const code = "teacher-test-private-code";
+const config = readConfig({ TEACHER_ACCESS_CODE: code, AI_PROVIDER: "mock" });
+const login = (app, value = code) =>
+  request(app).post("/api/teacher/login").send({ code: value });
+
+describe("Mã giáo viên: kiểm tra thật tại backend, không gọi AI", () => {
+  it("Đóng quyền khi thiếu mã; health và ping vẫn công khai, không lộ bí mật", async () => {
+    const generate = vi.fn();
+    const app = createApp(readConfig({}), { generate });
+    expect((await login(app)).body.error.code).toBe(
+      "TEACHER_ACCESS_NOT_CONFIGURED",
+    );
+    expect((await request(app).post("/api/generate-career-image")).status).toBe(
+      503,
+    );
+    expect((await request(app).get("/api/ping")).status).toBe(200);
+    expect((await request(app).get("/api/health")).status).toBe(200);
+    const secured = createApp(config);
+    expect((await request(secured).get("/api/health")).text).not.toContain(
+      code,
+    );
+    expect(generate).not.toHaveBeenCalled();
+    expect(() => readConfig({ TEACHER_ACCESS_CODE: "1234" })).toThrow();
+    expect(() =>
+      readConfig({ TEACHER_ACCESS_CODE: " 123456789012" }),
+    ).toThrow();
+  });
+  it("Chặn thiếu/giả phiên trước khi parse upload, kể cả gọi trực tiếp không Origin", async () => {
+    const generate = vi.fn();
+    const app = createApp(config, { generate });
+    for (const authorization of [undefined, "Bearer " + "a".repeat(64), code]) {
+      const pending = request(app)
+        .post("/api/generate-career-image")
+        .set("Content-Type", "multipart/form-data; boundary=broken")
+        .send("invalid upload");
+      if (authorization) pending.set("Authorization", authorization);
+      const response = await pending;
+      expect(response.status).toBe(401);
+      expect(response.body.error.code).toBe("TEACHER_AUTH_REQUIRED");
+    }
+    expect(
+      (await request(app).get("/api/generation-status/" + randomUUID())).status,
+    ).toBe(401);
+    expect(generate).not.toHaveBeenCalled();
+    expect(app.locals.generationRecords).toEqual([]);
+  });
+  it("Đăng nhập sai, body lỗi và giới hạn thử sai không tạo phiên", async () => {
+    let now = 1000000;
+    const app = createApp(config, { authNow: () => now });
+    expect((await login(app, {})).status).toBe(401);
+    for (let i = 0; i < 9; i++)
+      expect((await login(app, "wrong")).status).toBe(401);
+    const blocked = await login(app);
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
+    // Spoofed forwarding headers do not reset the network failure count.
+    expect(
+      (await login(app).set("X-Forwarded-For", "203.0.113.10")).status,
+    ).toBe(429);
+    now += 15 * 60 * 1000;
+    expect((await login(app)).status).toBe(200);
+    expect(
+      (
+        await request(app)
+          .post("/api/teacher/login")
+          .set("Content-Type", "application/json")
+          .send("{")
+      ).status,
+    ).toBe(400);
+    expect((await login(app, "x".repeat(3000))).status).toBe(400);
+  });
+  it("Phiên ngẫu nhiên hết hạn sau 8 giờ, logout thu hồi ở server, restart/đổi mã thu hồi phiên cũ", async () => {
+    let now = Date.now();
+    const app = createApp(config, { authNow: () => now });
+    const first = await login(app);
+    const second = await login(app);
+    expect(first.body.token).toMatch(/^[a-f0-9]{64}$/);
+    expect(first.body.token).not.toBe(second.body.token);
+    expect(first.headers["cache-control"]).toBe("no-store");
+    expect(first.text).not.toContain(code);
+    const status = () =>
+      request(app)
+        .get("/api/teacher/session")
+        .auth(first.body.token, { type: "bearer" });
+    expect((await status()).status).toBe(200);
+    expect(
+      (
+        await request(app)
+          .post("/api/teacher/logout")
+          .auth(first.body.token, { type: "bearer" })
+      ).status,
+    ).toBe(200);
+    expect((await status()).status).toBe(401);
+    now += 8 * 60 * 60 * 1000;
+    expect(
+      (
+        await request(app)
+          .get("/api/teacher/session")
+          .auth(second.body.token, { type: "bearer" })
+      ).status,
+    ).toBe(401);
+    const restarted = createApp({
+      ...config,
+      teacherAccessCode: "another-teacher-secret",
+    });
+    expect(
+      (
+        await request(restarted)
+          .get("/api/teacher/session")
+          .auth(second.body.token, { type: "bearer" })
+      ).status,
+    ).toBe(401);
+    expect((await login(restarted)).status).toBe(401);
+  });
+  it("Phiên hợp lệ tạo PNG; chỉ chủ phiên được polling và Authorization hoạt động qua CORS", async () => {
+    const app = createApp({
+      ...config,
+      allowedOrigins: ["https://classroom.vercel.app"],
+    });
+    const a = (await login(app)).body.token;
+    const b = (await login(app)).body.token;
+    const token = randomUUID();
+    const png = await sharp({
+      create: { width: 100, height: 100, channels: 3, background: "#4262ce" },
+    })
+      .png()
+      .toBuffer();
+    const response = await request(app)
+      .post("/api/generate-career-image")
+      .auth(a, { type: "bearer" })
+      .field("careerId", "doctor")
+      .field("consent", "true")
+      .field("requestToken", token)
+      .attach("image", png, {
+        filename: "photo.png",
+        contentType: "image/png",
+      });
+    expect(response.status).toBe(200);
+    expect(
+      (
+        await request(app)
+          .get("/api/generation-status/" + token)
+          .auth(a, { type: "bearer" })
+      ).body.phase,
+    ).toBe("done");
+    expect(
+      (
+        await request(app)
+          .get("/api/generation-status/" + token)
+          .auth(b, { type: "bearer" })
+      ).status,
+    ).toBe(404);
+    const preflight = await request(app)
+      .options("/api/teacher/login")
+      .set("Origin", "https://classroom.vercel.app")
+      .set("Access-Control-Request-Headers", "Authorization,Content-Type");
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers["access-control-allow-headers"]).toContain(
+      "Authorization",
+    );
+  });
+});
