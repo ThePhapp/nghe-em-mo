@@ -100,6 +100,125 @@ input::placeholder {
   flex: 1;
   min-width: 0;
 }
+.upload-methods {
+  display: grid;
+  gap: 12px;
+}
+.upload-methods > button {
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 76px;
+  padding: 16px;
+}
+.upload-methods span {
+  display: grid;
+  gap: 6px;
+}
+.upload-methods small {
+  font-size: 12px;
+  font-weight: normal;
+  color: #7b8da9;
+}
+.phone-receiver {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+  color: #63799e;
+  line-height: 1.6;
+}
+.phone-receiver > p:first-child {
+  font-size: 14px;
+}
+.phone-receiver > p[role="status"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.phone-receiver strong {
+  color: #253653;
+}
+.transfer-qr {
+  width: min(100%, 280px);
+  height: auto;
+  border: 1px solid #dce4f3;
+  border-radius: 12px;
+}
+.transfer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+}
+.transfer-actions a {
+  color: #3159d9;
+}
+.transfer-warning {
+  padding: 10px 12px;
+  background: #fff4d7;
+  border-radius: 9px;
+  font-size: 12px;
+  color: #815d1b;
+}
+.phone-sender {
+  width: min(100%, 520px);
+  margin: 0 auto;
+  padding: 32px 22px;
+  display: grid;
+  gap: 20px;
+}
+.phone-sender h1 {
+  font-size: 25px;
+}
+.phone-sender > p {
+  color: #b7c5e2;
+  line-height: 1.6;
+}
+.phone-sender > p[role="status"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.phone-sender > small {
+  color: #b7c5e2;
+  line-height: 1.7;
+}
+.phone-sender-mark {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: #f6ce681a;
+  color: #f6ce68;
+  display: grid;
+  place-items: center;
+}
+.phone-photo-preview {
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #091635;
+}
+.phone-sender .consent-field {
+  margin: 0;
+}
+.phone-sender .primary,
+.phone-sender .secondary {
+  min-height: 48px;
+}
+.transfer-success {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  text-align: center;
+  line-height: 1.7;
+  padding: 28px 0;
+}
+.transfer-success > svg {
+  color: #9be1bb;
+}
 .teacher-access-button {
   min-height: 44px;
   padding: 10px 12px;

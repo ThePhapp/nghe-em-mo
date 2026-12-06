@@ -16,6 +16,16 @@ Mở URL Vite in trong terminal (thường http://localhost:5173). Vite chuyển
 
 `npm install` tải model phát hiện khuôn mặt công khai về `public/vision/face_detector.tflite` và sao chép WASM từ dependency. Kiểm tra mờ/thiếu sáng và số khuôn mặt chạy trên thiết bị, chỉ cảnh báo; không tạo dữ liệu nhận dạng. Trình duyệt không gửi ảnh đến MediaPipe hoặc Google. Nếu thiếu model, chạy `npm run prepare:vision`.
 
+## Chuyển ảnh từ điện thoại bằng QR
+
+Trên máy tính đang chiếu web: **Tải ảnh lên → Tải lên từ điện thoại**. Nếu chưa đăng nhập, nhập mã giáo viên. Mã QR được tạo ngay trong trình duyệt bằng thư viện `qrcode`, không dùng dịch vụ QR bên ngoài. Điện thoại quét QR để mở trang riêng, chọn **Chụp ảnh** hoặc **Chọn ảnh**, xem trước và xác nhận quyền sử dụng ảnh, sau đó bấm **Gửi lên máy tính**. Máy tính tự nhận ảnh vào đúng thẻ học sinh đã mở QR, giữ nghề đang chọn và cho phép cắt/xoay/phóng to như ảnh tải từ máy tính. Giáo viên xác nhận đồng ý gửi đến dịch vụ AI và chủ động bấm tạo ảnh; việc chuyển ảnh **không gọi WaveSpeed hoặc tính credit AI**. **Tải lên từ máy tính**, kéo thả và camera hiện tại vẫn hoạt động.
+
+Mỗi QR nhận tối đa một ảnh JPG/PNG/WebP, giới hạn theo `MAX_IMAGE_SIZE` (mặc định 10 MB), hết hạn sau **5 phút** hoặc khi phiên giáo viên hết hạn nếu sớm hơn. Backend kiểm tra ảnh thật, xoay đúng chiều, bỏ metadata và chuẩn hóa tối đa 1536 px. Chỉ giữ ảnh tạm trong RAM; xóa sau khi máy tính nhận thành công, đóng QR, khóa phiên giáo viên hoặc hết hạn. Nếu yêu cầu dọn phiên bị mất mạng, timer phía server vẫn tự xóa khi hết hạn. Không lưu ảnh vào ổ đĩa, database hoặc web storage. Điện thoại chỉ có token gửi một ảnh riêng, đặt trong fragment `#` của URL (không truyền vào HTTP URL/referrer), không nhận mã/token giáo viên và không có quyền xem ảnh từ backend hay tạo ảnh AI. Người nhìn thấy QR có thể gửi một ảnh vào phiên đó, vì vậy đóng QR khi không dùng.
+
+Luồng backend: giáo viên `POST /api/photo-transfers` tạo phiên; điện thoại `GET /api/photo-transfer-info` / `POST /api/photo-transfer-upload` với header `X-Photo-Transfer`; máy tính kiểm tra mỗi 1,5 giây bằng `GET /api/photo-transfers/:id`, nhận PNG qua `/:id/image`, rồi `POST /:id/close` để xóa. API tạo/nhận/xóa cần phiên giáo viên và kiểm tra đúng chủ phiên. Ảnh chỉ được trả cho máy tính, không có URL ảnh công khai. Giới hạn 3 QR/phiên giáo viên, 20 QR toàn tiến trình, một upload đang xử lý và tổng ảnh chờ tối đa 30 MB. Các yêu cầu tạo/gửi không tự retry; kiểm tra trạng thái và tải ảnh về máy tính có thể thử lại mà không gọi AI.
+
+Không cần thêm biến môi trường. Deploy lại **cả Vercel và Render** để có giao diện và API mới; giữ `VITE_API_BASE_URL` và `ALLOWED_ORIGINS` như hướng dẫn bên dưới. Máy tính và điện thoại không cần chung Wi-Fi khi dùng bản HTTPS đã deploy, nhưng cả hai cần Internet. QR tạo từ `localhost` **không mở được trên điện thoại**; giao diện có nhắc trường hợp này. Khi thử local, dùng địa chỉ mạng/tunnel truy cập được từ điện thoại; camera trong trình duyệt cần HTTPS. Bộ nhớ chuyển ảnh chỉ nằm trong **một instance** backend; restart sẽ đóng QR, không khôi phục ảnh tạm. Kiểm thử browser dùng hai context độc lập và camera giả lập; vẫn cần thử quét QR/camera trên thiết bị thật sau deploy.
+
 ## Bật WaveSpeed AI
 
 Tạo tài khoản, nạp credit và lấy khóa ở [WaveSpeed AI](https://wavespeed.ai/accesskey). Điền **phía máy chủ** trong `.env`:
@@ -165,6 +175,7 @@ Theo [Render Free](https://render.com/docs/free), request HTTP đến định k�
 - `server/wavespeed-service.mjs`: upload, edit, polling, nhận ảnh và yêu cầu dọn task.
 - `server/generation-controller.mjs`, `image-processing.mjs`, `errors.mjs`: đồng ý, kiểm tra ảnh, trạng thái, chống trùng, giới hạn, đo thời gian/ước tính chi phí và xử lý lỗi.
 - `src/App.tsx`: giữ bố cục và thao tác hiện tại, tải PNG/ZIP.
+- `server/photo-transfer.mjs`, `src/components/PhoneReceiver.tsx`, `PhoneSender.tsx`: QR dùng một lần, gửi/nhận ảnh, giới hạn và dọn RAM sau 5 phút.
 - `server/teacher-access.mjs`, `src/services/teacher-access.ts`, `src/components/TeacherAccess.tsx`: mã giáo viên, phiên có hạn, thu hồi và giới hạn đăng nhập sai.
 
 ## Kiểm tra

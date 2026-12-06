@@ -16,6 +16,7 @@ import {
   UserRound,
   Info,
   CheckCircle2,
+  Smartphone,
 } from "lucide-react";
 import type { Student } from "./types";
 import { newStudent, originalCrop } from "./types";
@@ -30,6 +31,10 @@ import { apiUrl } from "./services/api";
 import { BackendStatus } from "./components/BackendStatus";
 import { useTeacherAccess } from "./components/TeacherAccess";
 import { hasTeacherSession } from "./services/teacher-access";
+import { teacherFetch } from "./services/teacher-access";
+import { PhoneReceiver } from "./components/PhoneReceiver";
+import type { PhotoTransfer } from "./components/PhoneReceiver";
+import { Modal } from "./components/Modal";
 
 const phaseText = {
   preparing: "Đang chuẩn bị ảnh của bạn…",
@@ -60,6 +65,10 @@ export default function App() {
   }>();
   const [zipBusy, setZipBusy] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [transfer, setTransfer] = useState<PhotoTransfer>();
+  const [uploadMenu, setUploadMenu] = useState<string>();
+  const [openingTransfer, setOpeningTransfer] = useState(false);
+  const transferLock = useRef(false);
   const [service, setService] = useState<{ isMock: boolean; ready: boolean }>();
   useEffect(() => {
     const controller = new AbortController();
@@ -84,7 +93,7 @@ export default function App() {
   const selected = students.find((s) => s.id === activeId) || students[0];
   const selectedIndex = students.findIndex((s) => s.id === selected?.id);
   const done = students.filter((s) => s.result && s.blob);
-  const busy = !!progress;
+  const busy = !!progress || openingTransfer;
   const { ensureAccess, accessControl } = useTeacherAccess(busy);
   const hold = useCallback((url: string) => {
     resources.current.add(url);
@@ -148,9 +157,53 @@ export default function App() {
     targetUpload.current = id;
     input.current?.click();
   }
+  async function openTransfer(studentId: string) {
+    if (transferLock.current || generationLock.current) return;
+    transferLock.current = true;
+    setOpeningTransfer(true);
+    try {
+      if (!(await ensureAccess())) return;
+      if (!current.current.some((student) => student.id === studentId)) return;
+      const response = await teacherFetch("/api/photo-transfers", {
+        method: "POST",
+        signal: AbortSignal.timeout(70000),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setToast(data?.error?.message || "Chưa mở được phiên nhận ảnh.");
+        return;
+      }
+      if (
+        !/^[a-f0-9]{32}$/.test(data.id) ||
+        !/^[a-f0-9]{64}$/.test(data.uploadToken) ||
+        !Number.isFinite(data.expiresAt)
+      ) {
+        setToast("Máy chủ trả phiên nhận ảnh không hợp lệ.");
+        return;
+      }
+      if (mounted.current) setTransfer({ ...data, studentId });
+    } catch {
+      if (mounted.current)
+        setToast(
+          "Chưa kết nối được máy chủ để nhận ảnh. Kiểm tra mạng hoặc chờ máy chủ khởi động rồi thử lại.",
+        );
+    } finally {
+      transferLock.current = false;
+      if (mounted.current) setOpeningTransfer(false);
+    }
+  }
+  function closeTransfer() {
+    if (transfer)
+      void teacherFetch(`/api/photo-transfers/${transfer.id}/close`, {
+        method: "POST",
+        keepalive: true,
+      }).catch(() => {});
+    setTransfer(undefined);
+  }
   async function receive(files: FileList | File[], id: string) {
     const items = Array.from(files);
-    if (!items.length || generationLock.current) return;
+    if (!items.length || generationLock.current) return false;
+    let received = false;
     for (let i = 0; i < items.length; i++) {
       let studentId = id;
       if (i > 0) {
@@ -162,7 +215,7 @@ export default function App() {
         const url = await readPhoto(items[i]);
         if (!mounted.current) {
           URL.revokeObjectURL(url);
-          return;
+          return false;
         }
         hold(url);
         const old = current.current.find((s) => s.id === studentId);
@@ -173,6 +226,7 @@ export default function App() {
           consent: false,
           warnings: undefined,
         });
+        received = true;
         void inspectPhoto(url)
           .then(({ warnings }) => {
             if (
@@ -193,6 +247,7 @@ export default function App() {
         );
       }
     }
+    return received;
   }
   async function generate(student: Student) {
     if (!student.image || !student.career.trim()) {
@@ -412,9 +467,15 @@ export default function App() {
                 <div className="source-buttons">
                   <button
                     className="secondary"
-                    onClick={() => chooseUpload(selected.id)}
+                    disabled={openingTransfer}
+                    onClick={() => setUploadMenu(selected.id)}
                   >
-                    <Upload size={18} /> Tải ảnh lên
+                    {openingTransfer ? (
+                      <LoaderCircle className="spin" size={18} />
+                    ) : (
+                      <Upload size={18} />
+                    )}{" "}
+                    Tải ảnh lên
                   </button>
                   <button
                     className="secondary"
@@ -718,6 +779,65 @@ export default function App() {
             void receive([file], id);
           }}
         />
+      )}
+      {transfer && (
+        <PhoneReceiver
+          transfer={transfer}
+          close={closeTransfer}
+          receive={async (file) => {
+            if (
+              !current.current.some(
+                (student) => student.id === transfer.studentId,
+              )
+            ) {
+              closeTransfer();
+              return false;
+            }
+            const received = await receive([file], transfer.studentId);
+            if (received) {
+              setActiveId(transfer.studentId);
+              closeTransfer();
+              setToast(
+                "Đã nhận ảnh từ điện thoại. Chọn nghề và xác nhận quyền sử dụng ảnh để tạo.",
+              );
+            }
+            return received;
+          }}
+        />
+      )}
+      {uploadMenu && (
+        <Modal title="Tải ảnh lên" close={() => setUploadMenu(undefined)}>
+          <div className="upload-methods">
+            <button
+              className="secondary"
+              onClick={() => {
+                const id = uploadMenu;
+                setUploadMenu(undefined);
+                chooseUpload(id);
+              }}
+            >
+              <Upload size={22} />
+              <span>
+                Tải lên từ máy tính
+                <small>Chọn ảnh có sẵn trên thiết bị này</small>
+              </span>
+            </button>
+            <button
+              className="secondary"
+              onClick={() => {
+                const id = uploadMenu;
+                setUploadMenu(undefined);
+                void openTransfer(id);
+              }}
+            >
+              <Smartphone size={22} />
+              <span>
+                Tải lên từ điện thoại
+                <small>Quét mã QR để chụp hoặc gửi ảnh</small>
+              </span>
+            </button>
+          </div>
+        </Modal>
       )}
       {cropStudent?.image && (
         <CropEditor
