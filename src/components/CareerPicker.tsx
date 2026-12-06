@@ -1,6 +1,17 @@
 import { useState } from "react";
 import type { CSSProperties } from "react";
-import { Check, ChevronRight, Search, Sparkles, Star } from "lucide-react";
+import {
+  BookOpen,
+  Check,
+  ChefHat,
+  ChevronRight,
+  Code2,
+  Plane,
+  Rocket,
+  Search,
+  Sparkles,
+  Stethoscope,
+} from "lucide-react";
 import { careers, categories, normalize } from "../careers";
 import { Modal } from "./Modal";
 
@@ -43,13 +54,16 @@ const themes: Record<string, { color: string; text: string }> = {
   },
 };
 const featured = [
-  "doctor",
-  "teacher",
-  "pilot",
-  "programmer",
-  "chef",
-  "astronaut",
-].map((id) => careers.find((career) => career.id === id)!);
+  { id: "doctor", Icon: Stethoscope },
+  { id: "teacher", Icon: BookOpen },
+  { id: "pilot", Icon: Plane },
+  { id: "programmer", Icon: Code2 },
+  { id: "chef", Icon: ChefHat },
+  { id: "astronaut", Icon: Rocket },
+].map(({ id, Icon }) => ({
+  ...careers.find((career) => career.id === id)!,
+  Icon,
+}));
 
 export function CareerPicker({
   value,
@@ -111,9 +125,7 @@ export function CareerPicker({
       </button>
       {!value && !custom && (
         <>
-          <p className="career-invitation">
-            <Star size={14} /> Một vài gợi ý dành cho em
-          </p>
+          <p className="career-invitation">Chọn nhanh</p>
           <div className="career-quick-picks" aria-label="Gợi ý nghề nghiệp">
             {featured.map((career) => (
               <button
@@ -126,7 +138,9 @@ export function CareerPicker({
                   } as CSSProperties
                 }
               >
-                <span aria-hidden="true">{career.icon}</span>
+                <span aria-hidden="true">
+                  <career.Icon size={20} strokeWidth={1.7} />
+                </span>
                 <strong>{career.name}</strong>
               </button>
             ))}
