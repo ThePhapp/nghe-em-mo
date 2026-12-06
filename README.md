@@ -1,90 +1,75 @@
 # Hóa thân Nghề nghiệp
 
-Ứng dụng React/Vite và máy chủ Node.js/Express. Tải/chụp ảnh → chọn nghề → Nano Banana 2.1 đổi trang phục/bối cảnh, ưu tiên giữ nét mặt và độ tuổi hiện tại. Khuôn mặt không được bảo đảm giống tuyệt đối; giáo viên cần xem lại kết quả.
+Ứng dụng tiếng Việt React/TypeScript + Express: tải/kéo thả ảnh JPG, PNG, WebP (10 MB), chụp camera trước/sau, cắt/phóng to/xoay, chọn một trong 34 nghề hoặc nhập nghề riêng, tạo từng ảnh hoặc hàng đợi, tải PNG và ZIP. Giữ giao diện hiện tại: ảnh và nghề bên trái, toàn bộ khung kết quả bên phải. Ảnh gốc và nghề vẫn được giữ khi lỗi.
 
-## Thiết lập
+## Chạy dự án
 
-Yêu cầu Node.js 22.15 trở lên. Thư viện đã được cài đặt. Khi clone kho mã mới, chạy `npm ci` rồi sao chép `.env.example` thành `.env`.
+Cần Node.js 22.12+ và npm.
 
-File `.env` ở thư mục gốc đã được tạo, để trống API key và không được Git theo dõi. Điền khóa từ [Google AI Studio](https://aistudio.google.com/api-keys):
-
-```env
-GEMINI_API_KEY=dan_khoa_cua_ban_vao_day
-GEMINI_IMAGE_MODEL=gemini-nano-banana-2.1
-GEMINI_IMAGE_SIZE=1K
-API_HOST=127.0.0.1
-API_PORT=3001
-GEMINI_TIMEOUT_MS=180000
-MAX_GENERATIONS_PER_DAY=100
-```
-
-Project Google cần bật thanh toán và quyền truy cập mô hình. Không gửi API key vào chat, không đặt khóa trong biến `VITE_*` hoặc React. Sau khi sửa `.env`, dừng tiến trình cũ bằng Ctrl+C rồi chạy lại:
-
-```sh
+```powershell
+npm install
+Copy-Item .env.example .env # Chỉ khi chưa có .env; giữ nguyên khóa đang có.
 npm run dev
 ```
 
-Lệnh này chạy cả API ở cổng 3001 và giao diện mặc định `http://localhost:5173`. Vite chuyển tiếp `/api` tới máy chủ cùng máy. Nếu cổng giao diện bận, dùng cổng thay thế Vite in ra. Không chạy nhiều máy chủ API trên cổng 3001.
+Mở URL Vite in trong terminal (thường http://localhost:5173). Vite chuyển `/api` sang Express cổng 3001. `npm run build` rồi `npm start` phục vụ bản build từ backend. Camera trên điện thoại cần HTTPS (localhost được miễn); dùng chứng chỉ/tunnel HTTPS tin cậy khi truy cập qua mạng LAN. Nút tải ảnh vẫn hoạt động khi thiết bị không có camera hoặc từ chối quyền.
 
-- Chỉ frontend: `npm run dev:web` (cần API chạy riêng).
-- Chỉ API: `npm run dev:api`.
-- Kiểm tra không tốn phí: `http://127.0.0.1:3001/api/health`. `ready: true` chỉ xác nhận có khóa, không xác nhận Google đã chấp nhận khóa/quota.
-- Chưa có khóa: nút tạo báo cách điền `GEMINI_API_KEY`, không tự tạo ảnh Canvas hay chuyển model.
+`npm install` tải model phát hiện khuôn mặt công khai về `public/vision/face_detector.tflite` và sao chép WASM từ dependency. Kiểm tra mờ/thiếu sáng và số khuôn mặt chạy trên thiết bị, chỉ cảnh báo; không tạo dữ liệu nhận dạng. Trình duyệt không gửi ảnh đến MediaPipe hoặc Google. Nếu thiếu model, chạy `npm run prepare:vision`.
 
-Bản production: chạy `npm run build`, sau đó `npm start`, mở `http://127.0.0.1:3001`. Express phục vụ cả frontend và API. Camera điện thoại cần HTTPS. API mặc định chỉ lắng nghe loopback; triển khai công khai cần HTTPS/reverse proxy và đăng nhập/phân quyền giáo viên trước khi mở endpoint tính phí.
+## Bật WaveSpeed AI
 
-## Tính năng
+Tạo tài khoản, nạp credit và lấy khóa ở [WaveSpeed AI](https://wavespeed.ai/accesskey). Điền **phía máy chủ** trong `.env`:
 
-- Thêm/xóa học sinh, tải/kéo thả nhiều JPG/PNG/WebP, tối đa 10 MB/ảnh.
-- Chụp/chụp lại/chuyển camera; dừng camera khi đóng, dùng ảnh hoặc rời màn hình. Không có camera vẫn tải ảnh được.
-- Cắt, phóng to, xoay, đặt lại. Nếu chưa chỉnh vùng cắt, gửi toàn bộ ảnh gốc để giữ thông tin khuôn mặt và cơ thể.
-- Chọn 16 nghề hoặc nhập nghề riêng. Không nhập tên, chọn tuổi hoặc tùy chỉnh khác.
-- Tạo riêng/tạo lại/hàng đợi cả lớp; tải PNG thật và ZIP. Tên tệp gồm số học sinh + nghề, bỏ dấu/ký tự không hợp lệ.
-- Ảnh phủ kín khung bên phải, không thêm chữ; nút tải PNG bên trái. Mặc định yêu cầu 4:5, 1K; số pixel thực tế theo kết quả Google.
-- Đổi ảnh/vùng cắt/nghề xóa kết quả cũ. Thông báo tiếng Việt cho lỗi thiếu khóa, quyền/thanh toán, quota, model, không có ảnh và quá thời gian chờ.
+```dotenv
+AI_PROVIDER=wavespeed
+AI_MODEL=wavespeed-ai/flux-2-klein-4b/edit
+WAVESPEED_API_KEY=your-server-api-key
+AI_TIMEOUT=120000
+MAX_IMAGE_SIZE=10485760
+MAX_GENERATIONS_PER_DAY=100
+AI_UNIT_PRICE_USD=0.012
+```
 
-## Luồng AI và quyền riêng tư
+Khởi động lại backend sau khi đổi cấu hình. Không dùng biến `VITE_` cho khóa. Không cần Fal.ai hoặc Gemini, không có SDK Google tạo ảnh. Mặc định `AI_PROVIDER=mock`, kể cả khi đã điền key; chỉ bật dịch vụ thật khi chủ động đổi cấu hình. Mock dùng Sharp tạo PNG có nhãn **MOCK — ẢNH MÔ PHỎNG**, không đổi khuôn mặt/trang phục/bối cảnh và không gọi nhà cung cấp AI. Nó vẫn đi qua backend ứng dụng để kiểm tra toàn bộ luồng miễn phí.
 
-`ApiImageProvider` gửi FormData tới `/api/generate-career-image` cùng nguồn. SDK Google và API key chỉ có trên máy chủ, không nằm trong bundle frontend.
+Theo [tài liệu model chính thức](https://wavespeed.ai/docs/docs-api/wavespeed-ai/flux-2-klein-4b/edit), giá tham khảo là **0,012 USD/ảnh**. `AI_UNIT_PRICE_USD` cho phép cập nhật ước tính; không phải hóa đơn thực tế. Mỗi yêu cầu chỉ tạo một ảnh, không có LLM tạo prompt, không tự đổi model và không tự retry. Thời gian hiển thị được đo từ backend (gồm xử lý, tải ảnh, hàng đợi nhà cung cấp, nhận kết quả và dọn task), không giả phần trăm/thời gian hoàn thành. Mục tiêu 5–15 giây không được bảo đảm.
 
-Máy chủ kiểm tra ảnh bằng Sharp, bỏ metadata, thu nhỏ tối đa 2048px mỗi chiều, gửi ảnh + nghề tới `gemini-nano-banana-2.1` qua Interactions API. Hướng dẫn yêu cầu giữ nét mặt, tóc, màu da, biểu cảm, độ tuổi; chỉ thay trang phục/phụ kiện/bối cảnh. Không chèn chữ, không bật Search/tools; kết quả chuẩn hóa thành PNG.
+## Giao thức đã triển khai
 
-**Khi bấm tạo, ảnh được gửi qua máy chủ tới Google**, không còn chỉ xử lý trong trình duyệt. Ứng dụng không ghi ảnh lên ổ đĩa, không ghi ảnh/key vào log, không lưu ảnh trong localStorage/IndexedDB. Upload chỉ dùng bộ nhớ tạm; API trả `Cache-Control: no-store`.
+Base URL cố định: `https://api.wavespeed.ai/api/v3`.
 
-Yêu cầu Google đặt `store: false` để không lưu tương tác phục vụ truy xuất lại; đây không phải cam kết không có bất kỳ lưu giữ vận hành nào từ Google. Xem [điều khoản dữ liệu](https://aistudio.google.com/docs/terms).
+1. [Upload](https://wavespeed.ai/docs/upload-files-api): `POST /media/uploads` với `{filename,size,content_type}` và Bearer key. Nhận `data.upload.{method,url,headers}` và `data.download_url`.
+2. `PUT` ảnh PNG đã bỏ EXIF tới URL ký sẵn với đúng header trả về; **không đính kèm API key**. Không ghi URL hoặc ảnh vào log.
+3. Một lần `POST /wavespeed-ai/flux-2-klein-4b/edit` với `{prompt,images:[download_url],size:"1024*1024",enable_base64_output:true}`. Ảnh tham chiếu chuẩn hóa tối đa 1536 px; prompt ưu tiên giữ nguyên mặt, tuổi, tóc và biểu cảm, đổi trang phục/phụ kiện/bối cảnh.
+4. [Polling](https://wavespeed.ai/docs/get-result): `GET /predictions/{id}/result`, cách nhau tối thiểu 2 giây; trạng thái `completed` thành công; `failed`, `cancelled`, `timeout`, `deleted` kết thúc lỗi. Polling lỗi không gửi lại yêu cầu tạo ảnh.
+5. Đọc `data.outputs[0]`, mặc định [base64 không có tiền tố](https://wavespeed.ai/docs/base64-output). Nếu nhà cung cấp trả URL, tải về từ backend, giới hạn dung lượng, từ chối mạng nội bộ và redirect. Trình duyệt chỉ nhận PNG cùng nguồn, không nhận URL tham chiếu/kết quả của nhà cung cấp.
+6. Sau khi task kết thúc, gọi [POST /predictions/delete](https://wavespeed.ai/docs/delete-task) với `{ids:[id]}` một lần để yêu cầu xóa. Thất bại dọn task không làm mất ảnh đã tạo; đây không phải API hủy task đang chạy.
 
-Chỉ sử dụng ảnh học sinh khi phụ huynh/người giám hộ đã đồng ý với việc gửi ảnh tới dịch vụ AI. Tải lại trang sẽ mất ảnh và kết quả chưa tải xuống.
+Lỗi khóa/quyền, hết credit, giới hạn lượt, timeout, upload, tạo ảnh thất bại hoặc kết quả hỏng được chuyển thành thông báo tiếng Việt không lộ phản hồi nhạy cảm. Timeout/mất mạng có thể xảy ra sau khi nhà cung cấp tiếp nhận và tính phí: kiểm tra lịch sử WaveSpeed trước khi tự bấm tạo lại. App không tự gửi lại. Chặn đồng thời ở giao diện và backend; token chống lặp giữ 24 giờ trong bộ nhớ, giới hạn ngày cũng trong bộ nhớ (đặt lại khi khởi động server). Khi triển khai nhiều instance, cần kho giới hạn/token dùng chung và xác thực người dùng ở tầng triển khai; không mở server này trực tiếp cho Internet không giới hạn.
 
-## Kiểm soát chi phí
+## Quyền riêng tư và độ giống khuôn mặt
 
-- Mặc định 1K; đổi `GEMINI_IMAGE_SIZE` thành `2K`/`4K` rồi khởi động lại nếu cần. Kích thước cao hơn tăng phí.
-- Chỉ xử lý một yêu cầu AI tại một thời điểm; frontend xếp hàng từng học sinh.
-- Mặc định 100 lần gửi Google mỗi ngày UTC, tính cả yêu cầu đã gửi nhưng lỗi. Bộ đếm chỉ áp dụng cho tiến trình này, nằm trong bộ nhớ và đặt lại khi khởi động; không phải hạn mức thanh toán Google.
-- SDK và frontend không tự thử lại. Bấm tạo lại là yêu cầu mới, có thể tính phí.
-- Hết thời gian chờ/ngắt kết nối không bảo đảm Google dừng xử lý hoặc không tính phí.
+Cần đánh dấu đồng ý sử dụng ảnh trước khi tạo. Ảnh chỉ được xử lý trong bộ nhớ, không lưu vào localStorage, ổ đĩa hoặc cơ sở dữ liệu ứng dụng. Đổi ảnh/xóa học sinh sẽ bỏ kết quả cũ và thu hồi URL blob. Tải lại trang xóa phiên trình duyệt; camera dừng khi đóng, dùng ảnh hoặc rời trang. Tên nghề được giải quyết ở server và prompt không chứa tên học sinh. Không lưu embedding hay dùng ảnh để huấn luyện trong ứng dụng.
 
-## Cấu trúc
+Với chế độ thật, **WaveSpeed nhận ảnh tham chiếu**. Theo [chính sách lưu giữ](https://wavespeed.ai/docs/data-retention-policy), media tạo ra có thể được giữ tối đa 7 ngày; một số metadata/log phục vụ thanh toán, bảo mật có thể được giữ lâu hơn. Việc yêu cầu xóa task không bảo đảm xóa ngay mọi bản sao/CDN hoặc ảnh upload. Không cam kết nhà cung cấp không lưu/không huấn luyện nếu chưa có thỏa thuận xác nhận; giáo viên cần xem chính sách trước khi xin đồng ý và sử dụng ảnh học sinh. Model chỉnh sửa có thể thay đổi nét mặt: không có bảo đảm giữ danh tính tuyệt đối, cần xem kết quả trước khi dùng.
 
-- `src/providers/index.ts`: hàm `generateCareerImage(input)`, dùng `ApiImageProvider` mặc định.
-- `src/providers/ApiImageProvider.ts`: chuẩn bị ảnh, gửi multipart, đọc PNG/lỗi.
-- `server/app.mjs`: endpoint, kiểm tra ảnh, giới hạn đồng thời/ngày, chuẩn hóa PNG.
-- `server/gemini.mjs`: SDK Google, hướng dẫn từng nghề, tắt thử lại, `store: false`, ảnh inline.
-- `server/config.mjs`: đọc `.env`, không in khóa.
-- `src/providers/DemoImageProvider.ts`: Canvas cũ chỉ giữ tham khảo, không dùng để tạo hiện tại.
+## Các module
 
-Tài liệu chính thức: [chỉnh sửa ảnh](https://aistudio.google.com/docs/image-generation), [Nano Banana 2.1](https://aistudio.google.com/docs/models/gemini-nano-banana-2.1), [API key](https://aistudio.google.com/docs/api-key).
+- `src/components/Camera.tsx`, `CropEditor.tsx`, `src/image.ts`: camera, cắt/xoay, xử lý ảnh trong trình duyệt.
+- `src/services/image-quality.ts`: cảnh báo chất lượng/khuôn mặt chạy cục bộ.
+- `shared/careers.json`: dữ liệu nghề dùng chung; `server/prompt-builder.mjs`: prompt tiếng Anh, không gọi LLM.
+- `src/providers/ApiImageProvider.ts`: giao diện thống nhất `generateCareerImage(input,onProgress)`, ảnh đi qua server.
+- `server/config.mjs`, `server/providers.mjs`: cấu hình và chọn Mock/WaveSpeed; thêm provider tại đây khi cần, không sửa UI.
+- `server/wavespeed-service.mjs`: upload, edit, polling, nhận ảnh và yêu cầu dọn task.
+- `server/generation-controller.mjs`, `image-processing.mjs`, `errors.mjs`: đồng ý, kiểm tra ảnh, trạng thái, chống trùng, giới hạn, đo thời gian/ước tính chi phí và xử lý lỗi.
+- `src/App.tsx`: giữ bố cục và thao tác hiện tại, tải PNG/ZIP.
 
 ## Kiểm tra
 
-```sh
+```powershell
 npm test
-npx playwright install chromium
-npm run test:e2e
 npm run build
+npm run test:e2e
 ```
 
-Kiểm thử dùng ảnh nhân tạo, khóa giả và provider/HTTP giả lập. SDK Google thật chạy với `fetch` giả lập để kiểm tra hợp đồng Interactions và không thử lại HTTP 429. Playwright chặn endpoint AI để kiểm tra máy tính/điện thoại, camera, hàng đợi, PNG/ZIP, lỗi thiếu khóa/quota và không gửi key từ frontend. Không kiểm thử nào gọi Google thật hoặc dùng key trong `.env`.
-
-Chưa kiểm chứng chất lượng hóa thân thực tế khi chưa điền khóa. Cần chạy một ảnh được phép sử dụng sau khi bật thanh toán. Camera đã kiểm tra bằng phần cứng giả lập, cần nghiệm thu trên thiết bị thật.
-
-Skill commit: `.agents/skills/commit/SKILL.md` hỗ trợ chia commit theo nhóm thay đổi, chỉ stage tệp thuộc công việc, kiểm tra trước commit và không tự push.
+Unit/integration test dùng HTTP giả lập, không gọi AI thật; kiểm tra đúng ticket, signed PUT, body model, polling, base64/URL, dọn task, lỗi, consent, chống trùng và Mock PNG. Playwright kiểm tra desktop và viewport điện thoại, upload/camera giả lập/cắt/xoay, từng ảnh/hàng đợi, PNG/ZIP và lỗi. Kiểm thử giả lập không thay thế kiểm tra camera trên thiết bị vật lý. Chỉ kiểm chứng chất lượng ảnh thực tế sau khi điền khóa và chủ động tạo một ảnh có tính phí.
