@@ -533,7 +533,7 @@ export default function App() {
                   Tôi đã được phụ huynh/người giám hộ đồng ý sử dụng ảnh
                   {service?.isMock
                     ? " trong phiên thử nghiệm."
-                    : " và gửi ảnh tới WaveSpeed AI để tạo ảnh."}
+                    : " và gửi ảnh tới dịch vụ AI để tạo ảnh."}
                 </span>
               </label>
               {service?.isMock && (
