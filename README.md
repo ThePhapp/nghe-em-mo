@@ -200,6 +200,8 @@ Trước mỗi lượt tạo, backend đọc số dư thật của các tài kho
 
 Mỗi lượt giữ nguyên một khóa cho upload, tạo ảnh, polling và dọn task. Không tạo yêu cầu trùng, không tự gửi lại khi lỗi. Lỗi hết credit/khóa sai loại tài khoản đó cho lượt tiếp theo; lượt đang lỗi vẫn báo lỗi để giáo viên quyết định tạo lại.
 
+Trong bảng số dư, bấm **Chọn** để đổi API cho lượt tạo tiếp theo. Lựa chọn này áp dụng chung cho backend hiện tại và được giữ đến khi đổi tiếp, tự chuyển hoặc khởi động lại backend. API dưới ngưỡng 0,10 USD, chưa có key, key trùng hoặc key không hợp lệ hiển thị **Đã khóa**; backend cũng từ chối chọn qua `POST /api/credits/select` (JSON `{ "id": 1 }`, cần phiên giáo viên). Đúng 0,10 USD vẫn chọn được. Khi đang tạo ảnh hoặc đọc số dư từ nhà cung cấp, backend không cho đổi tài khoản. Chọn API không gọi tạo ảnh và không tốn credit. Nạp tiền rồi bấm **Cập nhật số dư thực** để mở lại tài khoản đủ tiền; cơ chế tự chuyển sau khi tạo vẫn hoạt động với API đã chọn thủ công.
+
 Số dư sau khi trừ là **ước tính**, có ký hiệu `≈`; bảng phân biệt số dư đọc từ WaveSpeed và số dư ước tính. Khi không đọc được balance, dùng số đã biết hoặc cấu hình ban đầu và hiển thị cảnh báo. Sổ ước tính chỉ nằm trong RAM một backend, đặt lại sau restart; lần tạo tiếp theo lại đối chiếu balance thật. Không dùng nhiều instance nếu cần bộ đếm dùng chung. Mock không đọc balance bên ngoài và không trừ tiền. Thay đổi model không tạo ảnh hoặc trừ tiền.
 
 - `server/credit-pool.mjs`: quản lý tài khoản, balance, khóa lượt tạo và ngưỡng chuyển.

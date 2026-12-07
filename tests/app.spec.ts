@@ -67,6 +67,116 @@ test("Số dư ở góc màn hình cập nhật tài khoản ngay sau khi tạo 
   await expect(page.getByRole("dialog")).toContainText("API 2 · Đang dùng");
   await expect(page.getByRole("dialog")).toContainText("$0.097");
 });
+test("Chọn API thủ công, khóa dưới ngưỡng và mở lại sau cập nhật số dư", async ({
+  page,
+}) => {
+  let activeSlot = 3;
+  let toppedUp = false;
+  const choices: number[] = [];
+  const snapshot = () => ({
+    isMock: false,
+    busy: false,
+    activeSlot,
+    threshold: 0.1,
+    slots: [toppedUp ? 0.2 : 0.09, 0.1, 1].map((balance, i) => ({
+      id: i + 1,
+      balance,
+      configured: true,
+      invalid: false,
+      duplicate: false,
+      source: "estimate",
+      error: "",
+      locked: balance < 0.1,
+      lockedReason: balance < 0.1 ? "Đã khóa: số dư dưới ngưỡng" : "",
+    })),
+  });
+  await page.route("**/api/credits{,/refresh}", (route) =>
+    route.fulfill({ json: snapshot() }),
+  );
+  await page.route("**/api/credits/select", async (route) => {
+    const { id } = route.request().postDataJSON();
+    choices.push(id);
+    activeSlot = id;
+    await route.fulfill({ json: snapshot() });
+  });
+  let generations = 0;
+  page.on("request", (req) => {
+    if (req.url().endsWith("/api/generate-career-image")) generations++;
+  });
+  await page.getByRole("button", { name: "Xem số dư tạo ảnh" }).click();
+  const select = (id: number) =>
+    page.getByRole("button", { name: `Chọn API ${id}`, exact: true });
+  await expect(select(1)).toBeDisabled();
+  await expect(
+    page.getByText("Đã khóa: số dư dưới ngưỡng", { exact: true }),
+  ).toBeVisible();
+  await expect(select(2)).toBeEnabled();
+  await select(2).click();
+  await expect(page.getByRole("dialog")).toContainText("API 2 · Đang dùng");
+  await expect(select(2)).toBeDisabled();
+  await select(3).click();
+  await expect(page.getByRole("dialog")).toContainText("API 3 · Đang dùng");
+  toppedUp = true;
+  await page.getByRole("button", { name: "Cập nhật số dư thực" }).click();
+  await expect(select(1)).toBeEnabled();
+  await select(1).click();
+  await expect(page.getByRole("dialog")).toContainText("API 1 · Đang dùng");
+  expect(choices).toEqual([2, 3, 1]);
+  expect(generations).toBe(0);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test("Backend từ chối đổi khi đang tạo: giữ tài khoản, hiện lỗi, không tự gửi lại", async ({
+  page,
+}) => {
+  let busy = false;
+  let calls = 0;
+  const snapshot = () => ({
+    isMock: false,
+    busy,
+    activeSlot: 1,
+    threshold: 0.1,
+    slots: [0.577, 1, 1].map((balance, i) => ({
+      id: i + 1,
+      balance,
+      configured: true,
+      invalid: false,
+      source: "estimate",
+      error: "",
+    })),
+  });
+  await page.route("**/api/credits{,/refresh}", (route) =>
+    route.fulfill({ json: snapshot() }),
+  );
+  await page.route("**/api/credits/select", (route) => {
+    calls++;
+    busy = true;
+    return route.fulfill({
+      status: 409,
+      json: {
+        error: {
+          code: "CREDIT_POOL_BUSY",
+          message: "Đang xử lý. Vui lòng chờ trước khi đổi API.",
+        },
+      },
+    });
+  });
+  await page.getByRole("button", { name: "Xem số dư tạo ảnh" }).click();
+  await page.getByRole("button", { name: "Chọn API 2", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Vui lòng chờ trước khi đổi API",
+  );
+  await expect(page.getByRole("dialog")).toContainText("API 1 · Đang dùng");
+  await expect(
+    page.getByRole("button", { name: "Chọn API 3", exact: true }),
+  ).toBeDisabled();
+  expect(calls).toBe(1);
+});
+
 async function fakeCamera(page: Page, error?: string, delayed = false) {
   await page.addInitScript(
     ({ error, delayed }) => {
