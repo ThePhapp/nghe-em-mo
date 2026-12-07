@@ -9,6 +9,7 @@ const json = (data) =>
     headers: { "Content-Type": "application/json" },
   });
 function setup({
+  mode = "standard",
   failed,
   status,
   output = Buffer.from("png-result").toString("base64"),
@@ -27,7 +28,12 @@ function setup({
         },
       });
     if (url === uploadUrl) return new Response(null, { status: 200 });
-    if (url === WAVESPEED_BASE + "/" + WAVESPEED_MODEL) {
+    if (
+      url ===
+      WAVESPEED_BASE +
+        "/" +
+        (mode === "quality" ? "bytedance/seedream-v5.5/edit" : WAVESPEED_MODEL)
+    ) {
       if (status) return new Response("invalid or secret", { status });
       return json({ id: "task-1", status: "created", outputs: [] });
     }
@@ -61,12 +67,39 @@ const input = {
   signal: new AbortController().signal,
 };
 describe("WaveSpeed protocol verified against official docs", () => {
+  it("Quality uses Seedream's documented fields and one billed submission", async () => {
+    const { generate, fetcher } = setup({ mode: "quality" });
+    await generate({ ...input, mode: "quality" });
+    const posts = fetcher.mock.calls.filter(([url]) =>
+      url.endsWith("/bytedance/seedream-v5.5/edit"),
+    );
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(posts[0][1].body)).toEqual({
+      prompt: input.prompt,
+      images: ["https://cdn.example/reference.png"],
+      aspect_ratio: "1:1",
+      resolution: "1k",
+      output_format: "png",
+      background: "opaque",
+      enable_base64_output: true,
+    });
+    expect(
+      fetcher.mock.calls.some(([url]) => url.endsWith("/" + WAVESPEED_MODEL)),
+    ).toBe(false);
+  });
+  it("Rejects unapproved modes before upload or billing", async () => {
+    const { generate, fetcher } = setup();
+    await expect(
+      generate({ ...input, mode: "unapproved-model" }),
+    ).rejects.toThrow();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
   it("Accepts direct task responses from the official Node example", async () => {
     const { fetcher } = setup();
     const wrapped = async (...args) => {
       const response = await fetcher(...args);
       if (
-        args[0].includes("/flux-2-pro/edit") ||
+        args[0].includes("/qwen-image/edit-2511") ||
         args[0].endsWith("/result")
       ) {
         const payload = await response.json();
@@ -109,6 +142,7 @@ describe("WaveSpeed protocol verified against official docs", () => {
       prompt: input.prompt,
       images: ["https://cdn.example/reference.png"],
       size: "1024*1024",
+      output_format: "png",
       enable_base64_output: true,
     });
     expect(submits[0][1].headers.Authorization).toBe("Bearer server-only-key");

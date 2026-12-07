@@ -16,7 +16,7 @@ services:
       - key: AI_PROVIDER
         value: wavespeed
       - key: AI_MODEL
-        value: wavespeed-ai/flux-2-pro/edit
+        value: wavespeed-ai/qwen-image/edit-2511
       - key: WAVESPEED_API_KEY
         sync: false
       - key: TEACHER_ACCESS_CODE
@@ -29,5 +29,7 @@ services:
         value: "10485760"
       - key: MAX_GENERATIONS_PER_DAY
         value: "100"
-      - key: AI_UNIT_PRICE_USD
-        value: "0.06"
+      - key: AI_STANDARD_PRICE_USD
+        value: "0.02"
+      - key: AI_QUALITY_PRICE_USD
+        value: "0.0266"

@@ -1,6 +1,7 @@
 import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
 import { WAVESPEED_MODEL } from "./wavespeed-service.mjs";
+import { IMAGE_MODES } from "./image-modes.mjs";
 
 dotenv.config({
   path: fileURLToPath(new URL("../.env", import.meta.url)),
@@ -50,12 +51,29 @@ export function readConfig(env = process.env) {
   const provider = env.AI_PROVIDER || "mock";
   if (!["mock", "wavespeed"].includes(provider))
     throw new Error("AI_PROVIDER phải là mock hoặc wavespeed.");
-  const model = env.AI_MODEL || WAVESPEED_MODEL;
-  if (model !== WAVESPEED_MODEL)
-    throw new Error("AI_MODEL phải là " + WAVESPEED_MODEL);
-  const unitPrice = Number(env.AI_UNIT_PRICE_USD || "0.06");
+  // Existing deployments may retain the old FLUX setting; requests now choose a mode.
+  if (
+    env.AI_MODEL &&
+    ![
+      WAVESPEED_MODEL,
+      IMAGE_MODES.quality.model,
+      "wavespeed-ai/flux-2-pro/edit",
+    ].includes(env.AI_MODEL)
+  )
+    throw new Error(
+      "AI_MODEL không hợp lệ. Chọn model trong hai chế độ được hỗ trợ.",
+    );
+  const model = WAVESPEED_MODEL;
+  const unitPrice = Number(
+    env.AI_STANDARD_PRICE_USD || IMAGE_MODES.standard.price,
+  );
+  const qualityPrice = Number(
+    env.AI_QUALITY_PRICE_USD || IMAGE_MODES.quality.price,
+  );
+  if (!Number.isFinite(qualityPrice) || qualityPrice < 0)
+    throw new Error("AI_QUALITY_PRICE_USD không hợp lệ.");
   if (unitPrice !== null && (!Number.isFinite(unitPrice) || unitPrice < 0))
-    throw new Error("AI_UNIT_PRICE_USD không hợp lệ.");
+    throw new Error("AI_STANDARD_PRICE_USD không hợp lệ.");
   const priceUnit = "image";
   const teacherAccessCode = env.TEACHER_ACCESS_CODE || "";
   if (
@@ -72,6 +90,7 @@ export function readConfig(env = process.env) {
     provider,
     model,
     unitPrice,
+    modePrices: { standard: unitPrice, quality: qualityPrice },
     priceUnit,
     apiKey: (env.WAVESPEED_API_KEY || "").trim(),
     host:

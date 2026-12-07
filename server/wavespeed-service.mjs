@@ -1,7 +1,8 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-export const WAVESPEED_MODEL = "wavespeed-ai/flux-2-pro/edit";
+import { IMAGE_MODES, imageMode } from "./image-modes.mjs";
+export const WAVESPEED_MODEL = IMAGE_MODES.standard.model;
 export const WAVESPEED_BASE = "https://api.wavespeed.ai/api/v3";
 const invalid = () =>
   Object.assign(new Error("Invalid provider response"), {
@@ -107,7 +108,15 @@ export function createWaveSpeedGenerator(
       throw invalid();
     return data;
   }
-  return async ({ image, prompt, signal, onPhase = () => {} }) => {
+  return async ({
+    image,
+    prompt,
+    mode = "standard",
+    signal,
+    onPhase = () => {},
+  }) => {
+    const selected = imageMode(mode);
+    if (!selected) throw invalid();
     signal?.throwIfAborted();
     onPhase("uploading");
     // Official upload-files-api: ticket -> signed PUT -> reference download_url.
@@ -147,12 +156,12 @@ export function createWaveSpeedGenerator(
       });
     onPhase("submitting");
     // Exactly one billed POST. Never resubmit after a timeout or network failure.
-    let task = await api("/" + WAVESPEED_MODEL, {
+    let task = await api("/" + selected.model, {
       method: "POST",
       body: {
         prompt,
         images: [ticket.download_url],
-        size: "1024*1024",
+        ...selected.parameters,
         enable_base64_output: true,
       },
       signal,

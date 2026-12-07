@@ -3,6 +3,7 @@ import { createImageProvider } from "./providers.mjs";
 import { prepareImage, normalizeResult } from "./image-processing.mjs";
 import { resolveCareer, buildPrompt } from "./prompt-builder.mjs";
 import { failure, providerError } from "./errors.mjs";
+import { imageMode } from "./image-modes.mjs";
 
 export function createGenerationController(
   config,
@@ -31,6 +32,15 @@ export function createGenerationController(
   }
   async function handle(req, res) {
     clean();
+    const mode = req.body?.mode ?? "standard";
+    const selectedMode = imageMode(mode);
+    if (!selectedMode)
+      return failure(
+        res,
+        400,
+        "INVALID_MODE",
+        "Vui lòng chọn chế độ Standard hoặc Quality.",
+      );
     const token = req.body?.requestToken;
     const career = resolveCareer(req.body?.careerId, req.body?.customCareer);
     if (!req.file)
@@ -110,6 +120,7 @@ export function createGenerationController(
       attempts++;
       job.phase = "submitting";
       const result = await generate({
+        mode,
         image,
         mimeType: "image/png",
         career: career.name,
@@ -131,17 +142,11 @@ export function createGenerationController(
       const isMock = config.provider === "mock";
       const estimatedCostUsd = isMock
         ? 0
-        : config.unitPrice === null
-          ? null
-          : Number(
-              (
-                config.unitPrice *
-                (config.priceUnit === "image" ? 1 : (1024 * 1024) / 1_000_000)
-              ).toFixed(6),
-            );
+        : (config.modePrices?.[mode] ?? selectedMode.price);
       const metadata = {
         provider: config.provider,
-        model: config.model,
+        model: selectedMode.model,
+        mode,
         isMock,
         elapsedMs: Math.round(performance.now() - started),
         estimatedCostUsd,
@@ -158,7 +163,8 @@ export function createGenerationController(
       job.phase = "error";
       records.push({
         provider: config.provider,
-        model: config.model,
+        model: selectedMode.model,
+        mode,
         status: "error",
         elapsedMs: Math.round(performance.now() - started),
         at: now().toISOString(),

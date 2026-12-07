@@ -34,12 +34,19 @@ async function accessToken(app) {
 }
 const send = async (
   app,
-  { career = "doctor", image = png, token = randomUUID(), origin } = {},
+  {
+    career = "doctor",
+    image = png,
+    token = randomUUID(),
+    origin,
+    mode = "standard",
+  } = {},
 ) => {
   const pending = request(app)
     .post("/api/generate-career-image")
     .auth(await accessToken(app), { type: "bearer" })
     .field("careerId", career)
+    .field("mode", mode)
     .field("requestToken", token)
     .attach("image", image, {
       filename: "photo.png",
@@ -49,6 +56,24 @@ const send = async (
   return pending;
 };
 describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () => {
+  it("Quality returns the actual model/price; invalid mode cannot call AI", async () => {
+    const generate = vi.fn().mockResolvedValue(png);
+    const app = createApp(config, { generate });
+    const response = await send(app, { mode: "quality" });
+    expect(response.status).toBe(200);
+    expect(
+      JSON.parse(decodeURIComponent(response.headers["x-generation-metadata"])),
+    ).toMatchObject({
+      model: "bytedance/seedream-v5.5/edit",
+      mode: "quality",
+      estimatedCostUsd: 0.0266,
+    });
+    expect(generate.mock.calls[0][0].mode).toBe("quality");
+    expect((await send(app, { mode: "__proto__" })).body.error.code).toBe(
+      "INVALID_MODE",
+    );
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
   it("Ping công khai hoạt động khi thiếu API key, không gọi AI hoặc tạo phiên", async () => {
     const generate = vi.fn();
     const app = createApp({ ...config, apiKey: "" }, { generate });
@@ -150,9 +175,9 @@ describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () =>
   it("Mặc định Mock, model chính xác và không nhận khóa frontend", () => {
     expect(readConfig({})).toMatchObject({
       provider: "mock",
-      model: "wavespeed-ai/flux-2-pro/edit",
+      model: "wavespeed-ai/qwen-image/edit-2511",
       apiKey: "",
-      unitPrice: 0.06,
+      unitPrice: 0.02,
     });
     expect(() => readConfig({ AI_PROVIDER: "gemini" })).toThrow();
     expect(() => readConfig({ AI_MODEL: "wrong" })).toThrow();
@@ -178,7 +203,7 @@ describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () =>
     const meta = JSON.parse(
       decodeURIComponent(res.headers["x-generation-metadata"]),
     );
-    expect(meta).toMatchObject({ isMock: false, estimatedCostUsd: 0.06 });
+    expect(meta).toMatchObject({ isMock: false, estimatedCostUsd: 0.02 });
     expect(meta.elapsedMs).toBeGreaterThanOrEqual(0);
     const input = generate.mock.calls[0][0];
     expect(input.prompt).toContain("Medical doctor");
