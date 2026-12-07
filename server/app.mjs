@@ -10,6 +10,7 @@ import { createCreditPool } from "./credit-pool.mjs";
 
 export function createApp(config, dependencies = {}) {
   const app = express();
+  app.set("trust proxy", config.trustProxyHops || false);
   app.disable("x-powered-by");
   // Public liveness endpoint for external schedulers. No AI calls or session data.
   // Keep outside browser-origin checks: cron-job.org sends server-to-server requests.

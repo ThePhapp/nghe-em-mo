@@ -57,14 +57,22 @@ describe("Mã giáo viên: kiểm tra thật tại backend, không gọi AI", ()
     expect((await login(app, {})).status).toBe(401);
     for (let i = 0; i < 9; i++)
       expect((await login(app, "wrong")).status).toBe(401);
-    const blocked = await login(app);
+    const blocked = await login(app, "wrong");
     expect(blocked.status).toBe(429);
     expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
     // Spoofed forwarding headers do not reset the network failure count.
     expect(
-      (await login(app).set("X-Forwarded-For", "203.0.113.10")).status,
+      (await login(app, "wrong").set("X-Forwarded-For", "203.0.113.10")).status,
     ).toBe(429);
-    now += 15 * 60 * 1000;
+    // Still enforce the per-IP cooldown, even if a guess happens to be correct.
+    expect((await login(app)).status).toBe(429);
+    expect((await login(app, "wrong")).status).toBe(429);
+    now += 14 * 60 * 1000;
+    const stillBlocked = await login(app, "wrong");
+    expect(stillBlocked.status).toBe(429);
+    expect(Number(stillBlocked.headers["retry-after"])).toBe(60);
+    now += 60 * 1000;
+    expect((await login(app, "wrong")).status).toBe(401);
     expect((await login(app)).status).toBe(200);
     expect(
       (
@@ -75,6 +83,38 @@ describe("Mã giáo viên: kiểm tra thật tại backend, không gọi AI", ()
       ).status,
     ).toBe(400);
     expect((await login(app, "x".repeat(3000))).status).toBe(400);
+  });
+  it("Không khóa chung sau hơn 30 lần sai; proxy phân biệt IP và bỏ qua IP giả phía trái", async () => {
+    const app = createApp(
+      readConfig({
+        TEACHER_ACCESS_CODE: code,
+        AI_PROVIDER: "mock",
+        RENDER: "true",
+      }),
+    );
+    const from = (ip, value = "wrong") =>
+      login(app, value).set("X-Forwarded-For", ip);
+    for (let i = 1; i <= 4; i++) {
+      for (let n = 0; n < 10; n++)
+        expect((await from(`203.0.113.${i}`)).status).toBe(401);
+      expect((await from(`203.0.113.${i}`)).status).toBe(429);
+    }
+    expect((await from("198.51.100.10", code)).status).toBe(200);
+    expect((await from("198.51.100.10")).status).toBe(401);
+    // Render appends the source on the right. Changing a client-supplied prefix
+    // cannot escape the counter of the same source.
+    expect((await from("192.0.2.5, 203.0.113.1")).status).toBe(429);
+    expect((await from("192.0.2.6, 203.0.113.1")).status).toBe(429);
+    expect((await from("203.0.113.1", code)).status).toBe(429);
+  });
+  it("Chỉ tin proxy khi đã cấu hình; không bật trust proxy cho mọi nguồn", () => {
+    expect(readConfig({}).trustProxyHops).toBe(0);
+    expect(readConfig({ RENDER: "true" }).trustProxyHops).toBe(1);
+    expect(
+      readConfig({ RENDER: "true", TRUST_PROXY_HOPS: "0" }).trustProxyHops,
+    ).toBe(0);
+    for (const value of ["true", "-1", "6", "1.5"])
+      expect(() => readConfig({ TRUST_PROXY_HOPS: value })).toThrow();
   });
   it("Phiên ngẫu nhiên hết hạn sau 24 giờ, logout thu hồi ở server, restart/đổi mã thu hồi phiên cũ", async () => {
     let now = Date.now();

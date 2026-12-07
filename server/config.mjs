@@ -98,6 +98,14 @@ export function readConfig(env = process.env) {
     );
   return {
     teacherAccessCode,
+    // Render's public ingress appends the connecting client to X-Forwarded-For.
+    // Direct/local access must not trust caller-supplied forwarding headers.
+    trustProxyHops: number(
+      env.TRUST_PROXY_HOPS,
+      env.RENDER === "true" ? 1 : 0,
+      0,
+      5,
+    ),
     provider,
     model,
     unitPrice,

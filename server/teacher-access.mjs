@@ -10,15 +10,12 @@ export function createTeacherAccess(config, { authNow = Date.now } = {}) {
   const expected = digest(code);
   const sessions = new Map(); // Only token hashes, no photos or access codes.
   const failures = new Map();
-  let globalWindow = { count: 0, expires: 0 };
   function clean() {
     const now = authNow();
     for (const [key, entry] of sessions)
       if (entry.expiresAt <= now) sessions.delete(key);
     for (const [key, entry] of failures)
       if (entry.expires <= now) failures.delete(key);
-    if (globalWindow.expires <= now)
-      globalWindow = { count: 0, expires: now + WINDOW_MS };
   }
   function configured(_req, res, next) {
     if (!code)
@@ -50,26 +47,19 @@ export function createTeacherAccess(config, { authNow = Date.now } = {}) {
   }
   function login(req, res) {
     clean();
-    // Do not trust client-supplied X-Forwarded-For to bypass the limiter.
-    const network = req.socket.remoteAddress || "unknown";
+    // Express resolves this using the explicitly configured trusted proxy hops.
+    const network = req.ip || req.socket.remoteAddress || "unknown";
     const entry = failures.get(network);
-    if (
-      (entry?.count || 0) >= 10 ||
-      globalWindow.count >= 30 ||
-      sessions.size >= 256
-    ) {
-      const retry = Math.max(
-        1,
-        Math.ceil(
-          ((entry?.expires || globalWindow.expires) - authNow()) / 1000,
-        ),
+    if ((entry?.count || 0) >= 10) {
+      res.set(
+        "Retry-After",
+        String(Math.max(1, Math.ceil((entry.expires - authNow()) / 1000))),
       );
-      res.set("Retry-After", String(retry));
       return failure(
         res,
         429,
         "TEACHER_LOGIN_LIMIT",
-        "Đã nhập sai quá nhiều lần hoặc có quá nhiều phiên. Vui lòng chờ 15 phút rồi thử lại.",
+        "Địa chỉ kết nối này đã nhập sai quá nhiều lần. Vui lòng chờ hết thời gian giới hạn rồi thử lại.",
       );
     }
     const supplied = req.body?.code;
@@ -78,13 +68,13 @@ export function createTeacherAccess(config, { authNow = Date.now } = {}) {
       supplied.length <= 256 &&
       timingSafeEqual(expected, digest(supplied));
     if (!valid) {
-      globalWindow.count++;
-      // Bounded state even when the service is contacted from many addresses.
-      if (failures.size < 1024 || entry)
-        failures.set(network, {
-          count: (entry?.count || 0) + 1,
-          expires: entry?.expires || authNow() + WINDOW_MS,
-        });
+      // Bound memory without imposing a shared failure counter on other sources.
+      if (!entry && failures.size >= 1024)
+        failures.delete(failures.keys().next().value);
+      failures.set(network, {
+        count: (entry?.count || 0) + 1,
+        expires: entry?.expires || authNow() + WINDOW_MS,
+      });
       return failure(
         res,
         401,
@@ -92,6 +82,13 @@ export function createTeacherAccess(config, { authNow = Date.now } = {}) {
         "Mã giáo viên chưa đúng. Vui lòng kiểm tra lại.",
       );
     }
+    if (sessions.size >= 256)
+      return failure(
+        res,
+        429,
+        "TEACHER_SESSION_LIMIT",
+        "Đã đạt giới hạn phiên đang hoạt động. Hãy khóa lại các phiên không dùng rồi thử lại.",
+      );
     const token = randomBytes(32).toString("hex");
     const expiresAt = authNow() + SESSION_MS;
     sessions.set(digest(token).toString("hex"), { expiresAt });
