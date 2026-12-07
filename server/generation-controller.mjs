@@ -39,7 +39,7 @@ export function createGenerationController(
         res,
         400,
         "INVALID_MODE",
-        "Vui lòng chọn chế độ Standard hoặc Quality.",
+        "Vui lòng chọn chế độ Standard hoặc Fast.",
       );
     const token = req.body?.requestToken;
     const career = resolveCareer(req.body?.careerId, req.body?.customCareer);

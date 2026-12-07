@@ -32,7 +32,9 @@ function setup({
       url ===
       WAVESPEED_BASE +
         "/" +
-        (mode === "quality" ? "bytedance/seedream-v5.5/edit" : WAVESPEED_MODEL)
+        (mode === "fast"
+          ? "wavespeed-ai/qwen-image/edit-2511"
+          : WAVESPEED_MODEL)
     ) {
       if (status) return new Response("invalid or secret", { status });
       return json({ id: "task-1", status: "created", outputs: [] });
@@ -67,20 +69,18 @@ const input = {
   signal: new AbortController().signal,
 };
 describe("WaveSpeed protocol verified against official docs", () => {
-  it("Quality uses Seedream's documented fields and one billed submission", async () => {
-    const { generate, fetcher } = setup({ mode: "quality" });
-    await generate({ ...input, mode: "quality" });
+  it("Fast uses Qwen's documented fields and one billed submission", async () => {
+    const { generate, fetcher } = setup({ mode: "fast" });
+    await generate({ ...input, mode: "fast" });
     const posts = fetcher.mock.calls.filter(([url]) =>
-      url.endsWith("/bytedance/seedream-v5.5/edit"),
+      url.endsWith("/wavespeed-ai/qwen-image/edit-2511"),
     );
     expect(posts).toHaveLength(1);
     expect(JSON.parse(posts[0][1].body)).toEqual({
       prompt: input.prompt,
       images: ["https://cdn.example/reference.png"],
-      aspect_ratio: "1:1",
-      resolution: "1k",
+      size: "1024*1024",
       output_format: "png",
-      background: "opaque",
       enable_base64_output: true,
     });
     expect(
@@ -98,10 +98,7 @@ describe("WaveSpeed protocol verified against official docs", () => {
     const { fetcher } = setup();
     const wrapped = async (...args) => {
       const response = await fetcher(...args);
-      if (
-        args[0].includes("/qwen-image/edit-2511") ||
-        args[0].endsWith("/result")
-      ) {
+      if (args[0].includes("/flux-2-pro/edit") || args[0].endsWith("/result")) {
         const payload = await response.json();
         return new Response(JSON.stringify(payload.data), {
           status: response.status,
@@ -142,7 +139,6 @@ describe("WaveSpeed protocol verified against official docs", () => {
       prompt: input.prompt,
       images: ["https://cdn.example/reference.png"],
       size: "1024*1024",
-      output_format: "png",
       enable_base64_output: true,
     });
     expect(submits[0][1].headers.Authorization).toBe("Bearer server-only-key");

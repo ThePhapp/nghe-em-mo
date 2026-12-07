@@ -20,7 +20,7 @@ export interface CareerImageInput {
   instructions: string;
   crop: Crop;
   careerId?: string;
-  mode?: "standard" | "quality";
+  mode?: "standard" | "fast";
 }
 export type GenerationPhase =
   | "preparing"
@@ -36,7 +36,7 @@ export interface GenerationMetadata {
   isMock: boolean;
   elapsedMs: number;
   estimatedCostUsd: number | null;
-  mode?: "standard" | "quality";
+  mode?: "standard" | "fast";
 }
 export type GenerationResult =
   | { ok: true; blob: Blob; metadata?: GenerationMetadata }

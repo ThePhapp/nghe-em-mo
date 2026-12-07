@@ -56,20 +56,23 @@ const send = async (
   return pending;
 };
 describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () => {
-  it("Quality returns the actual model/price; invalid mode cannot call AI", async () => {
+  it("Fast returns the actual model/price; invalid mode cannot call AI", async () => {
     const generate = vi.fn().mockResolvedValue(png);
     const app = createApp(config, { generate });
-    const response = await send(app, { mode: "quality" });
+    const response = await send(app, { mode: "fast" });
     expect(response.status).toBe(200);
     expect(
       JSON.parse(decodeURIComponent(response.headers["x-generation-metadata"])),
     ).toMatchObject({
-      model: "bytedance/seedream-v5.5/edit",
-      mode: "quality",
-      estimatedCostUsd: 0.0266,
+      model: "wavespeed-ai/qwen-image/edit-2511",
+      mode: "fast",
+      estimatedCostUsd: 0.02,
     });
-    expect(generate.mock.calls[0][0].mode).toBe("quality");
+    expect(generate.mock.calls[0][0].mode).toBe("fast");
     expect((await send(app, { mode: "__proto__" })).body.error.code).toBe(
+      "INVALID_MODE",
+    );
+    expect((await send(app, { mode: "quality" })).body.error.code).toBe(
       "INVALID_MODE",
     );
     expect(generate).toHaveBeenCalledTimes(1);
@@ -175,9 +178,9 @@ describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () =>
   it("Mặc định Mock, model chính xác và không nhận khóa frontend", () => {
     expect(readConfig({})).toMatchObject({
       provider: "mock",
-      model: "wavespeed-ai/qwen-image/edit-2511",
+      model: "wavespeed-ai/flux-2-pro/edit",
       apiKey: "",
-      unitPrice: 0.02,
+      unitPrice: 0.06,
     });
     expect(() => readConfig({ AI_PROVIDER: "gemini" })).toThrow();
     expect(() => readConfig({ AI_MODEL: "wrong" })).toThrow();
@@ -203,7 +206,7 @@ describe("Backend WaveSpeed và Mock — không gọi dịch vụ thật", () =>
     const meta = JSON.parse(
       decodeURIComponent(res.headers["x-generation-metadata"]),
     );
-    expect(meta).toMatchObject({ isMock: false, estimatedCostUsd: 0.02 });
+    expect(meta).toMatchObject({ isMock: false, estimatedCostUsd: 0.06 });
     expect(meta.elapsedMs).toBeGreaterThanOrEqual(0);
     const input = generate.mock.calls[0][0];
     expect(input.prompt).toContain("Medical doctor");

@@ -638,20 +638,20 @@ export default function App() {
                     onChange={(event) =>
                       change(
                         selected.id,
-                        { mode: event.target.value as "standard" | "quality" },
+                        { mode: event.target.value as "standard" | "fast" },
                         false,
                       )
                     }
                   >
                     <option value="standard">Standard Mode</option>
-                    <option value="quality">Quality Mode</option>
+                    <option value="fast">Fast Mode</option>
                   </select>
                   <ChevronDown size={13} />
                 </label>
                 <span>
-                  {selected.mode === "quality"
-                    ? "Seedream 5.5 Edit"
-                    : "Qwen Image Edit 2511"}
+                  {selected.mode === "fast"
+                    ? "Qwen Image Edit 2511"
+                    : "FLUX.2 Pro Edit"}
                 </span>
               </div>
               {music.active && (

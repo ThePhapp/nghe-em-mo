@@ -945,6 +945,12 @@ test("Đổi chế độ riêng từng học sinh, chỉ gửi model đã chọn
   page,
 }) => {
   await ready(page);
+  await expect(page.getByLabel("Chế độ tạo ảnh").locator("option")).toHaveCount(
+    2,
+  );
+  await expect(
+    page.getByText("FLUX.2 Pro Edit", { exact: true }),
+  ).toBeVisible();
   let calls = 0;
   let body = "";
   page.on("request", (request) => {
@@ -954,9 +960,9 @@ test("Đổi chế độ riêng từng học sinh, chỉ gửi model đã chọn
     }
   });
   await expect(page.getByLabel("Chế độ tạo ảnh")).toHaveValue("standard");
-  await page.getByLabel("Chế độ tạo ảnh").selectOption("quality");
+  await page.getByLabel("Chế độ tạo ảnh").selectOption("fast");
   await expect(
-    page.getByText("Seedream 5.5 Edit", { exact: true }),
+    page.getByText("Qwen Image Edit 2511", { exact: true }),
   ).toBeVisible();
   expect(calls).toBe(0);
   await page
@@ -964,11 +970,11 @@ test("Đổi chế độ riêng từng học sinh, chỉ gửi model đã chọn
     .click();
   await expect(page.getByLabel("Chế độ tạo ảnh")).toHaveValue("standard");
   await page.getByRole("button", { name: "Học sinh 1", exact: true }).click();
-  await expect(page.getByLabel("Chế độ tạo ảnh")).toHaveValue("quality");
+  await expect(page.getByLabel("Chế độ tạo ảnh")).toHaveValue("fast");
   await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
   await expect(page.locator(".preview-panel > img")).toBeVisible();
   expect(body).toContain('name="mode"');
-  expect(body).toContain("quality");
+  expect(body).toContain("fast");
   expect(calls).toBe(1);
   await page.getByLabel("Chế độ tạo ảnh").selectOption("standard");
   await expect(page.locator(".preview-panel > img")).toBeVisible();

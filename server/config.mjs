@@ -51,14 +51,10 @@ export function readConfig(env = process.env) {
   const provider = env.AI_PROVIDER || "mock";
   if (!["mock", "wavespeed"].includes(provider))
     throw new Error("AI_PROVIDER phải là mock hoặc wavespeed.");
-  // Existing deployments may retain the old FLUX setting; requests now choose a mode.
+  // AI_MODEL is retained for compatibility; each request selects an approved mode.
   if (
     env.AI_MODEL &&
-    ![
-      WAVESPEED_MODEL,
-      IMAGE_MODES.quality.model,
-      "wavespeed-ai/flux-2-pro/edit",
-    ].includes(env.AI_MODEL)
+    ![WAVESPEED_MODEL, IMAGE_MODES.fast.model].includes(env.AI_MODEL)
   )
     throw new Error(
       "AI_MODEL không hợp lệ. Chọn model trong hai chế độ được hỗ trợ.",
@@ -67,11 +63,9 @@ export function readConfig(env = process.env) {
   const unitPrice = Number(
     env.AI_STANDARD_PRICE_USD || IMAGE_MODES.standard.price,
   );
-  const qualityPrice = Number(
-    env.AI_QUALITY_PRICE_USD || IMAGE_MODES.quality.price,
-  );
-  if (!Number.isFinite(qualityPrice) || qualityPrice < 0)
-    throw new Error("AI_QUALITY_PRICE_USD không hợp lệ.");
+  const fastPrice = Number(env.AI_FAST_PRICE_USD || IMAGE_MODES.fast.price);
+  if (!Number.isFinite(fastPrice) || fastPrice < 0)
+    throw new Error("AI_FAST_PRICE_USD không hợp lệ.");
   if (unitPrice !== null && (!Number.isFinite(unitPrice) || unitPrice < 0))
     throw new Error("AI_STANDARD_PRICE_USD không hợp lệ.");
   const priceUnit = "image";
@@ -90,7 +84,7 @@ export function readConfig(env = process.env) {
     provider,
     model,
     unitPrice,
-    modePrices: { standard: unitPrice, quality: qualityPrice },
+    modePrices: { standard: unitPrice, fast: fastPrice },
     priceUnit,
     apiKey: (env.WAVESPEED_API_KEY || "").trim(),
     host:
