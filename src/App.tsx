@@ -41,6 +41,7 @@ import { Modal } from "./components/Modal";
 import { CareerPicker } from "./components/CareerPicker";
 import { EmptyPreview } from "./components/EmptyPreview";
 import { useWaitingMusic } from "./services/waiting-music";
+import { CreditBalance } from "./components/CreditBalance";
 
 const phaseText = {
   preparing: "Đang chuẩn bị ảnh của bạn…",
@@ -853,6 +854,7 @@ export default function App() {
           }}
         />
       )}
+      <CreditBalance ensureAccess={ensureAccess} />
       {toast && (
         <div role="status" className="toast">
           <CheckCircle2 size={20} />

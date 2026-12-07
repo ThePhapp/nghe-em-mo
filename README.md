@@ -180,6 +180,31 @@ Dùng **URL Render thực tế**, không dùng URL Vercel hoặc localhost. Mở
 
 Theo [Render Free](https://render.com/docs/free), request HTTP đến định kỳ giúp tránh ngủ do không có lưu lượng trong 15 phút. Lịch ping không bảo đảm hoạt động liên tục khi Render restart, hết hạn mức giờ hoặc cron lỗi; nếu máy chủ đã ngủ, lần đầu có thể cần khoảng một phút để khởi động. Đây là lịch gửi request từ dịch vụ bên ngoài, ứng dụng không tự cài cron hoặc chạy vòng lặp ping ngầm.
 
+## Ba tài khoản và tự chuyển số dư
+
+Điền khóa của **ba tài khoản riêng biệt** trên backend (`.env` khi chạy tại máy; Environment của Render khi deploy):
+
+```dotenv
+WAVESPEED_API_KEY= khoa_tai_khoan_1
+WAVESPEED_API_KEY2= khoa_tai_khoan_2
+WAVESPEED_API_KEY3= khoa_tai_khoan_3
+WAVESPEED_INITIAL_BALANCE=0.577
+WAVESPEED_INITIAL_BALANCE2=1
+WAVESPEED_INITIAL_BALANCE3=1
+WAVESPEED_CREDIT_THRESHOLD=0.1
+```
+
+Không thêm tiền tố `VITE_` cho các biến này. Khóa phụ có thể để trống; khóa trùng bị loại khỏi danh sách dự phòng. Nút đồng tiền nhỏ ở góc dưới mở bảng số dư, cần đăng nhập giáo viên. Nút cập nhật đối chiếu [API balance chính thức của WaveSpeed](https://wavespeed.ai/docs/check-balance); có khoảng cách tối thiểu 30 giây giữa các lần cập nhật thủ công. Frontend chỉ nhận số dư và số thứ tự tài khoản, không nhận khóa.
+
+Trước mỗi lượt tạo, backend đọc số dư thật của các tài khoản đã cấu hình, chọn tài khoản hiện tại còn ít nhất 0,10 USD và đủ chi phí ảnh. Sau khi nhận PNG hợp lệ, trừ chi phí ước tính theo chế độ (`AI_STANDARD_PRICE_USD`, mặc định 0,06 USD; `AI_FAST_PRICE_USD`, mặc định 0,02 USD). Nếu còn **dưới 0,10 USD**, chuyển ngay sang tài khoản tiếp theo đủ tiền theo thứ tự 1 → 2 → 3 → 1. Đúng 0,10 USD vẫn dùng tiếp. Ví dụ 0,157 − 0,06 = 0,097 USD sẽ chuyển sang API 2. Nếu cả ba đều thấp hơn ngưỡng, báo hết hạn mức và không gửi yêu cầu tạo ảnh.
+
+Mỗi lượt giữ nguyên một khóa cho upload, tạo ảnh, polling và dọn task. Không tạo yêu cầu trùng, không tự gửi lại khi lỗi. Lỗi hết credit/khóa sai loại tài khoản đó cho lượt tiếp theo; lượt đang lỗi vẫn báo lỗi để giáo viên quyết định tạo lại.
+
+Số dư sau khi trừ là **ước tính**, có ký hiệu `≈`; bảng phân biệt số dư đọc từ WaveSpeed và số dư ước tính. Khi không đọc được balance, dùng số đã biết hoặc cấu hình ban đầu và hiển thị cảnh báo. Sổ ước tính chỉ nằm trong RAM một backend, đặt lại sau restart; lần tạo tiếp theo lại đối chiếu balance thật. Không dùng nhiều instance nếu cần bộ đếm dùng chung. Mock không đọc balance bên ngoài và không trừ tiền. Thay đổi model không tạo ảnh hoặc trừ tiền.
+
+- `server/credit-pool.mjs`: quản lý tài khoản, balance, khóa lượt tạo và ngưỡng chuyển.
+- `src/components/CreditBalance.tsx`: nút số dư, bảng tài khoản và cập nhật sau lượt tạo.
+
 ## Các module
 
 - `src/components/Camera.tsx`, `CropEditor.tsx`, `src/image.ts`: camera, cắt/xoay, xử lý ảnh trong trình duyệt.

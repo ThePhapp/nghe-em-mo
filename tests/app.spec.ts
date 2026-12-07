@@ -30,6 +30,43 @@ async function ready(page: Page) {
   await page.locator("input[type=file]").setInputFiles(await photo(page));
   await chooseCareer(page, "Bác sĩ");
 }
+
+test("Số dư ở góc màn hình cập nhật tài khoản ngay sau khi tạo ảnh", async ({
+  page,
+}) => {
+  let switched = false;
+  await page.route("**/api/credits{,/refresh}", (route) =>
+    route.fulfill({
+      json: {
+        isMock: false,
+        busy: false,
+        activeSlot: switched ? 2 : 1,
+        threshold: 0.1,
+        slots: [switched ? 0.097 : 0.577, 1, 1].map((balance, i) => ({
+          id: i + 1,
+          configured: true,
+          duplicate: false,
+          balance,
+          source: "estimate",
+          invalid: false,
+          error: "",
+        })),
+      },
+    }),
+  );
+  const badge = page.getByRole("button", { name: "Xem số dư tạo ảnh" });
+  await badge.click();
+  await expect(page.getByRole("dialog")).toContainText("API 1 · Đang dùng");
+  await page.getByRole("button", { name: "Đóng", exact: true }).click();
+  await ready(page);
+  switched = true;
+  await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
+  await expect(page.locator(".preview-panel > img")).toBeVisible();
+  await expect(badge).toContainText("1.000");
+  await badge.click();
+  await expect(page.getByRole("dialog")).toContainText("API 2 · Đang dùng");
+  await expect(page.getByRole("dialog")).toContainText("$0.097");
+});
 async function fakeCamera(page: Page, error?: string, delayed = false) {
   await page.addInitScript(
     ({ error, delayed }) => {
@@ -78,6 +115,25 @@ const streamsStopped = (page: Page) =>
   );
 
 test.beforeEach(async ({ page }) => {
+  await page.route("**/api/credits{,/refresh}", (route) =>
+    route.fulfill({
+      json: {
+        isMock: false,
+        busy: false,
+        activeSlot: 1,
+        threshold: 0.1,
+        slots: [0.577, 1, 1].map((balance, i) => ({
+          id: i + 1,
+          configured: true,
+          duplicate: false,
+          balance,
+          source: "estimate",
+          invalid: false,
+          error: "",
+        })),
+      },
+    }),
+  );
   await page.route("**/api/teacher/login", (route) =>
     route.fulfill({
       json: {

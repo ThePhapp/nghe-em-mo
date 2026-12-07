@@ -116,6 +116,8 @@ export class ApiImageProvider implements ImageProvider {
         },
       };
     } finally {
+      if (typeof window !== "undefined")
+        window.dispatchEvent(new Event("career-credits-changed"));
       polling.abort();
       if (timer) clearTimeout(timer);
     }

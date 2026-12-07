@@ -7,6 +7,52 @@
   --blue: #5277f4;
   --line: #dee5f2;
 }
+.credit-balance-button {
+  position: fixed;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  right: 18px;
+  z-index: 20;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 20px;
+  color: #f6ce68;
+  background: #1a2a50;
+  border: 1px solid #f6ce6845;
+  box-shadow: 0 4px 16px #0003;
+  font-size: 12px;
+}
+.credit-balance-button.low {
+  color: #ffb69a;
+  border-color: #ffb69a70;
+}
+.credit-balance-panel {
+  display: grid;
+  gap: 14px;
+  color: #63799e;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.credit-slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px;
+  border-radius: 10px;
+  border: 1px solid #e0e6f2;
+  background: #f8faff;
+}
+.credit-slot.active {
+  border-color: #8aa8f0;
+  background: #edf3ff;
+}
+.credit-slot strong {
+  color: #2a3d60;
+}
+.credit-slot small {
+  display: block;
+  font-size: 11px;
+}
 * {
   box-sizing: border-box;
 }
