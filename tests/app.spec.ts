@@ -102,7 +102,7 @@ test.beforeEach(async ({ page }) => {
         ready: true,
         isMock: false,
         provider: "wavespeed",
-        model: "wavespeed-ai/flux-2-pro/edit",
+        model: "wavespeed-ai/qwen-image/edit-2511",
       },
     }),
   );
@@ -126,10 +126,10 @@ test.beforeEach(async ({ page }) => {
         "X-Generation-Metadata": encodeURIComponent(
           JSON.stringify({
             provider: "wavespeed",
-            model: "wavespeed-ai/flux-2-pro/edit",
+            model: "wavespeed-ai/qwen-image/edit-2511",
             isMock: false,
             elapsedMs: 2500,
-            estimatedCostUsd: 0.06,
+            estimatedCostUsd: 0.02,
           }),
         ),
       },
@@ -585,7 +585,7 @@ test("Metadata Mock phân biệt kết quả và thời gian thực bên ngoài 
         "X-Generation-Metadata": encodeURIComponent(
           JSON.stringify({
             provider: "mock",
-            model: "wavespeed-ai/flux-2-pro/edit",
+            model: "wavespeed-ai/qwen-image/edit-2511",
             isMock: true,
             elapsedMs: 1234,
             estimatedCostUsd: 0,
@@ -939,6 +939,40 @@ test("Tệp nhạc chờ MP4 đọc được trên trình duyệt", async ({ pag
   );
   expect(Number.isFinite(duration)).toBe(true);
   expect(duration).toBeGreaterThan(0);
+});
+
+test("Đổi chế độ riêng từng học sinh, chỉ gửi model đã chọn khi bấm tạo", async ({
+  page,
+}) => {
+  await ready(page);
+  let calls = 0;
+  let body = "";
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/generate-career-image")) {
+      calls++;
+      body = request.postData() || "";
+    }
+  });
+  await expect(page.getByLabel("Chế độ tạo ảnh")).toHaveValue("standard");
+  await page.getByLabel("Chế độ tạo ảnh").selectOption("quality");
+  await expect(
+    page.getByText("Seedream 5.5 Edit", { exact: true }),
+  ).toBeVisible();
+  expect(calls).toBe(0);
+  await page
+    .getByRole("button", { name: "Thêm học sinh", exact: true })
+    .click();
+  await expect(page.getByLabel("Chế độ tạo ảnh")).toHaveValue("standard");
+  await page.getByRole("button", { name: "Học sinh 1", exact: true }).click();
+  await expect(page.getByLabel("Chế độ tạo ảnh")).toHaveValue("quality");
+  await page.getByRole("button", { name: "Tạo ảnh", exact: true }).click();
+  await expect(page.locator(".preview-panel > img")).toBeVisible();
+  expect(body).toContain('name="mode"');
+  expect(body).toContain("quality");
+  expect(calls).toBe(1);
+  await page.getByLabel("Chế độ tạo ảnh").selectOption("standard");
+  await expect(page.locator(".preview-panel > img")).toBeVisible();
+  expect(calls).toBe(1);
 });
 
 for (const outcome of ["success", "error"])

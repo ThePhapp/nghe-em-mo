@@ -20,6 +20,7 @@ export interface CareerImageInput {
   instructions: string;
   crop: Crop;
   careerId?: string;
+  mode?: "standard" | "quality";
 }
 export type GenerationPhase =
   | "preparing"
@@ -35,6 +36,7 @@ export interface GenerationMetadata {
   isMock: boolean;
   elapsedMs: number;
   estimatedCostUsd: number | null;
+  mode?: "standard" | "quality";
 }
 export type GenerationResult =
   | { ok: true; blob: Blob; metadata?: GenerationMetadata }
@@ -61,6 +63,7 @@ export const newStudent = (): Student => ({
   id: crypto.randomUUID(),
   studentName: "",
   career: "",
+  mode: "standard",
   age: "Tự động phù hợp",
   style: "Ảnh chân thực",
   ratio: "1:1",

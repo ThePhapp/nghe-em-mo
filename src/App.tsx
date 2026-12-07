@@ -19,6 +19,7 @@ import {
   Smartphone,
   Volume2,
   VolumeX,
+  ChevronDown,
 } from "lucide-react";
 import type { Student } from "./types";
 import { newStudent, originalCrop } from "./types";
@@ -624,6 +625,35 @@ export default function App() {
                   {selected.error}
                 </p>
               )}
+              <div className="generation-mode-row">
+                <label
+                  className="generation-mode-picker"
+                  title="Chế độ cho lần tạo ảnh tiếp theo"
+                >
+                  <Sparkles size={14} />
+                  <select
+                    aria-label="Chế độ tạo ảnh"
+                    disabled={busy}
+                    value={selected.mode || "standard"}
+                    onChange={(event) =>
+                      change(
+                        selected.id,
+                        { mode: event.target.value as "standard" | "quality" },
+                        false,
+                      )
+                    }
+                  >
+                    <option value="standard">Standard Mode</option>
+                    <option value="quality">Quality Mode</option>
+                  </select>
+                  <ChevronDown size={13} />
+                </label>
+                <span>
+                  {selected.mode === "quality"
+                    ? "Seedream 5.5 Edit"
+                    : "Qwen Image Edit 2511"}
+                </span>
+              </div>
               {music.active && (
                 <button className="text-button" onClick={music.toggle}>
                   {music.playing ? (

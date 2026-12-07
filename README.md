@@ -34,22 +34,32 @@ Không cần thêm biến môi trường. Deploy lại **cả Vercel và Render*
 
 ## Bật WaveSpeed AI
 
+Ứng dụng có nút đổi chế độ nhỏ ngay trên nút tạo ảnh, lưu riêng cho từng học sinh:
+
+- **Standard Mode** (mặc định): `wavespeed-ai/qwen-image/edit-2511`, Qwen Image Edit 2511. Gửi `{prompt,images,size:"1024*1024",output_format:"png",enable_base64_output:true}`. Ước tính **0,02 USD/lượt** theo [tài liệu Qwen](https://wavespeed.ai/docs/docs-api/wavespeed-ai/qwen-image/edit-2511).
+- **Quality Mode**: `bytedance/seedream-v5.5/edit`, Seedream 5.5 Edit. Gửi `{prompt,images,aspect_ratio:"1:1",resolution:"1k",output_format:"png",background:"opaque",enable_base64_output:true}`. Với một ảnh tham chiếu, giá đang niêm yết khoảng **0,0266 USD/lượt** theo [tài liệu Seedream](https://wavespeed.ai/docs/docs-api/bytedance/seedream-v5.5/edit). Đây là ước tính, không phải cam kết chất lượng/độ giống khuôn mặt hoặc số tiền hóa đơn.
+
+Frontend chỉ gửi `mode=standard|quality`; backend whitelist model và tự tạo body đúng từng endpoint tại `server/image-modes.mjs`. Ảnh tham chiếu, prompt giữ danh tính, upload, polling, dọn task, nhạc chờ và xác thực giáo viên dùng chung như trước. Đổi chế độ không tạo ảnh hay xóa kết quả cũ; chế độ được chụp lại khi bấm tạo, không đổi giữa hàng đợi. Không tự chuyển model hoặc gửi lại khi lỗi. Metadata/chi phí phản ánh model thực tế của lượt đó.
+
+Giá backend cấu hình riêng bằng `AI_STANDARD_PRICE_USD=0.02` và `AI_QUALITY_PRICE_USD=0.0266`. Biến cũ `AI_UNIT_PRICE_USD` không còn áp dụng. `AI_MODEL` cũ trỏ FLUX được chấp nhận để chuyển tiếp triển khai nhưng không gọi FLUX nữa; nên đổi thành `wavespeed-ai/qwen-image/edit-2511`. Không cần đổi API key. Deploy lại cả Vercel và Render để kích hoạt lựa chọn model. Mock Mode vẫn hỗ trợ cả hai chế độ miễn phí và luôn có nhãn mô phỏng.
+
 Tạo tài khoản, nạp credit và lấy khóa ở [WaveSpeed AI](https://wavespeed.ai/accesskey). Điền **phía máy chủ** trong `.env`:
 
 ```dotenv
 AI_PROVIDER=wavespeed
-AI_MODEL=wavespeed-ai/flux-2-pro/edit
+AI_MODEL=wavespeed-ai/qwen-image/edit-2511
 WAVESPEED_API_KEY=your-server-api-key
 TEACHER_ACCESS_CODE=replace-with-your-private-teacher-code
 AI_TIMEOUT=120000
 MAX_IMAGE_SIZE=10485760
 MAX_GENERATIONS_PER_DAY=100
-AI_UNIT_PRICE_USD=0.06
+AI_STANDARD_PRICE_USD=0.02
+AI_QUALITY_PRICE_USD=0.0266
 ```
 
 Khởi động lại backend sau khi đổi cấu hình. Không dùng biến `VITE_` cho khóa. Không cần Fal.ai hoặc Gemini, không có SDK Google tạo ảnh. Mặc định `AI_PROVIDER=mock`, kể cả khi đã điền key; chỉ bật dịch vụ thật khi chủ động đổi cấu hình. Mock dùng Sharp tạo PNG có nhãn **MOCK — ẢNH MÔ PHỎNG**, không đổi khuôn mặt/trang phục/bối cảnh và không gọi nhà cung cấp AI. Nó vẫn đi qua backend ứng dụng để kiểm tra toàn bộ luồng miễn phí.
 
-Theo [tài liệu model chính thức](https://wavespeed.ai/docs/docs-api/wavespeed-ai/flux-2-pro/edit), giá tham khảo là **0,06 USD/ảnh**. `AI_UNIT_PRICE_USD` cho phép cập nhật ước tính; không phải hóa đơn thực tế. Mỗi yêu cầu chỉ tạo một ảnh, không có LLM tạo prompt, không tự đổi model và không tự retry. Thời gian hiển thị được đo từ backend (gồm xử lý, tải ảnh, hàng đợi nhà cung cấp, nhận kết quả và dọn task), không giả phần trăm/thời gian hoàn thành. Mục tiêu 5–15 giây không được bảo đảm.
+Theo [tài liệu model chính thức](https://wavespeed.ai/docs/docs-api/wavespeed-ai/qwen-image/edit-2511), giá tham khảo là **0,02 USD/ảnh**. `AI_STANDARD_PRICE_USD` cho phép cập nhật ước tính; không phải hóa đơn thực tế. Mỗi yêu cầu chỉ tạo một ảnh, không có LLM tạo prompt, không tự đổi model và không tự retry. Thời gian hiển thị được đo từ backend (gồm xử lý, tải ảnh, hàng đợi nhà cung cấp, nhận kết quả và dọn task), không giả phần trăm/thời gian hoàn thành. Mục tiêu 5–15 giây không được bảo đảm.
 
 ## Mã truy cập giáo viên
 
@@ -67,7 +77,7 @@ Base URL cố định: `https://api.wavespeed.ai/api/v3`.
 
 1. [Upload](https://wavespeed.ai/docs/upload-files-api): `POST /media/uploads` với `{filename,size,content_type}` và Bearer key. Nhận `data.upload.{method,url,headers}` và `data.download_url`.
 2. `PUT` ảnh PNG đã bỏ EXIF tới URL ký sẵn với đúng header trả về; **không đính kèm API key**. Không ghi URL hoặc ảnh vào log.
-3. Một lần `POST /wavespeed-ai/flux-2-pro/edit` với `{prompt,images:[download_url],size:"1024*1024",enable_base64_output:true}`. Ảnh tham chiếu chuẩn hóa tối đa 1536 px; prompt ưu tiên giữ nguyên mặt, tuổi, tóc và biểu cảm, đổi trang phục/phụ kiện/bối cảnh.
+3. Một lần `POST /wavespeed-ai/qwen-image/edit-2511` với `{prompt,images:[download_url],size:"1024*1024",output_format:"png",enable_base64_output:true}`. Ảnh tham chiếu chuẩn hóa tối đa 1536 px; prompt ưu tiên giữ nguyên mặt, tuổi, tóc và biểu cảm, đổi trang phục/phụ kiện/bối cảnh.
 4. [Polling](https://wavespeed.ai/docs/get-result): `GET /predictions/{id}/result`, cách nhau tối thiểu 2 giây; trạng thái `completed` thành công; `failed`, `cancelled`, `timeout`, `deleted` kết thúc lỗi. Polling lỗi không gửi lại yêu cầu tạo ảnh.
 5. Đọc `data.outputs[0]`, mặc định [base64 không có tiền tố](https://wavespeed.ai/docs/base64-output). Nếu nhà cung cấp trả URL, tải về từ backend, giới hạn dung lượng, từ chối mạng nội bộ và redirect. Trình duyệt chỉ nhận PNG cùng nguồn, không nhận URL tham chiếu/kết quả của nhà cung cấp.
 6. Sau khi task kết thúc, gọi [POST /predictions/delete](https://wavespeed.ai/docs/delete-task) với `{ids:[id]}` một lần để yêu cầu xóa. Thất bại dọn task không làm mất ảnh đã tạo; đây không phải API hủy task đang chạy.
@@ -102,14 +112,14 @@ Biến môi trường Render:
 | `NODE_VERSION`            | `22`                                                                |
 | `API_HOST`                | `0.0.0.0`                                                           |
 | `AI_PROVIDER`             | `wavespeed` (`mock` nếu muốn kiểm thử không tính phí)               |
-| `AI_MODEL`                | `wavespeed-ai/flux-2-pro/edit`                                      |
+| `AI_MODEL`                | `wavespeed-ai/qwen-image/edit-2511`                                      |
 | `WAVESPEED_API_KEY`       | Khóa WaveSpeed thật, nhập tại Render                                |
 | `TEACHER_ACCESS_CODE`     | Mã riêng cho giáo viên, 8–256 ký tự; chỉ đặt tại backend             |
 | `ALLOWED_ORIGINS`         | URL frontend Vercel chính xác, ví dụ `https://ten-du-an.vercel.app` |
 | `AI_TIMEOUT`              | `120000`                                                            |
 | `MAX_IMAGE_SIZE`          | `10485760`                                                          |
 | `MAX_GENERATIONS_PER_DAY` | `100`, có thể giảm khi thử                                          |
-| `AI_UNIT_PRICE_USD`       | `0.06`                                                              |
+| `AI_STANDARD_PRICE_USD`       | `0.02`                                                              |
 
 Render tự cấp `PORT`, backend ưu tiên biến này. Không đặt `API_PORT=3001` để ghi đè cổng nền tảng. Sau deploy, lấy URL backend do Render **thực sự cấp**, ví dụ `https://ten-backend.onrender.com`. Mở `<URL-backend>/api/health`: cần HTTP 200, `provider: "wavespeed"`, `isMock: false`, `ready: true`. `ready: true` chỉ chứng minh có cấu hình khóa, không xác nhận khóa còn hợp lệ hoặc còn credit.
 
