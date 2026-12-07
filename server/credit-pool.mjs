@@ -26,6 +26,14 @@ export function createCreditPool(
     busy = false,
     refreshing,
     lastRefresh = -Infinity;
+  function lockedReason(slot) {
+    if (!slot.configured)
+      return slot.duplicate ? "Trùng key khác" : "Chưa cấu hình key";
+    if (slot.invalid) return "Key không hợp lệ";
+    if (slot.balance + 1e-8 < (config.creditThreshold ?? 0.1))
+      return "Đã khóa: số dư dưới ngưỡng";
+    return "";
+  }
   function snapshot() {
     return {
       isMock: config.provider === "mock",
@@ -33,7 +41,11 @@ export function createCreditPool(
       activeSlot: slots[current]?.configured ? current + 1 : null,
       threshold: config.creditThreshold ?? 0.1,
       prices: config.modePrices ?? { standard: 0.06, fast: 0.02 },
-      slots: slots.map(({ key, ...slot }) => slot),
+      slots: slots.map(({ key, ...slot }) => ({
+        ...slot,
+        locked: !!lockedReason(slot),
+        lockedReason: lockedReason(slot),
+      })),
     };
   }
   async function read() {
@@ -136,5 +148,29 @@ export function createCreditPool(
       throw error;
     }
   }
-  return { snapshot, refresh, reserve };
+  function select(id) {
+    // Synchronous check and switch: never change the credential of an active job.
+    if (busy || refreshing)
+      throw Object.assign(
+        new Error("Đang xử lý. Vui lòng chờ trước khi đổi API."),
+        {
+          status: 409,
+          code: "CREDIT_POOL_BUSY",
+        },
+      );
+    const slot = slots.find((s) => s.id === id);
+    if (!slot)
+      throw Object.assign(new Error("Tài khoản API không hợp lệ."), {
+        status: 400,
+        code: "INVALID_API_SLOT",
+      });
+    if (lockedReason(slot))
+      throw Object.assign(new Error(lockedReason(slot)), {
+        status: 409,
+        code: "API_SLOT_LOCKED",
+      });
+    current = slot.id - 1;
+    return snapshot();
+  }
+  return { snapshot, refresh, reserve, select };
 }

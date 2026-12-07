@@ -122,6 +122,23 @@ export function createApp(config, dependencies = {}) {
     res.json(await credits.refresh()),
   );
   app.post(
+    "/api/credits/select",
+    access.requireSession,
+    express.json({ limit: "1kb" }),
+    (req, res) => {
+      try {
+        res.json(credits.select(req.body?.id));
+      } catch (error) {
+        failure(
+          res,
+          error.status || 500,
+          error.code || "API_SELECTION_FAILED",
+          error.status ? error.message : "Chưa đổi được tài khoản API.",
+        );
+      }
+    },
+  );
+  app.post(
     "/api/teacher/logout",
     access.requireSession,
     transfer.closeOwner,

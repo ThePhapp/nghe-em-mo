@@ -18,6 +18,54 @@ const offline = {
   }),
 };
 describe("Số dư và chuyển tài khoản — không gọi WaveSpeed thật", () => {
+  it("Chọn thủ công, khóa dưới 0.1 và tự chuyển sau lượt dùng tài khoản đã chọn", async () => {
+    const pool = createCreditPool(
+      { ...config, initialBalances: [0.09, 0.1, 1] },
+      offline,
+    );
+    expect(pool.snapshot().slots[0]).toMatchObject({ locked: true });
+    expect(() => pool.select(1)).toThrow("Đã khóa");
+    expect(() => pool.select("2")).toThrow("không hợp lệ");
+    expect(() => pool.select(4)).toThrow("không hợp lệ");
+    expect(pool.select(2).activeSlot).toBe(2);
+    const lease = await pool.reserve(0.02);
+    expect(lease.id).toBe(2);
+    expect(() => pool.select(3)).toThrow("Đang xử lý");
+    lease.settle(true);
+    expect(pool.snapshot()).toMatchObject({ activeSlot: 3 });
+    expect(pool.snapshot().slots[1]).toMatchObject({
+      balance: 0.08,
+      locked: true,
+    });
+    expect(() => pool.select(2)).toThrow("Đã khóa");
+    expect(pool.select(3).activeSlot).toBe(3);
+  });
+  it("Không chọn key trống, trùng hoặc sai; nạp tiền rồi cập nhật sẽ mở khóa", async () => {
+    let balance = 0.09;
+    let time = 0;
+    const pool = createCreditPool(
+      { ...config, apiKeys: ["secret-1", "secret-1", ""] },
+      {
+        now: () => time,
+        fetcher: async () => Response.json({ code: 200, data: { balance } }),
+      },
+    );
+    expect(() => pool.select(2)).toThrow("Trùng key");
+    expect(() => pool.select(3)).toThrow("Chưa cấu hình");
+    const pending = pool.refresh();
+    expect(() => pool.select(1)).toThrow("Đang xử lý");
+    await pending;
+    expect(() => pool.select(1)).toThrow("Đã khóa");
+    time = 31000;
+    balance = 1;
+    await pool.refresh();
+    expect(pool.select(1).slots[0].locked).toBe(false);
+    const invalid = createCreditPool(config, {
+      fetcher: async () => new Response("{}", { status: 401 }),
+    });
+    await invalid.refresh();
+    expect(() => invalid.select(1)).toThrow("Key không hợp lệ");
+  });
   it("Khởi tạo ba số dư, trừ đúng model và chuyển ngay khi còn dưới 0.1", async () => {
     const pool = createCreditPool(config, offline);
     expect(pool.snapshot().slots.map((s) => s.balance)).toEqual([0.577, 1, 1]);
@@ -120,10 +168,21 @@ describe("Số dư và chuyển tài khoản — không gọi WaveSpeed thật",
     const app = createApp(config, { generate, credits });
     expect((await request(app).get("/api/credits")).status).toBe(401);
     expect((await request(app).post("/api/credits/refresh")).status).toBe(401);
+    expect(
+      (await request(app).post("/api/credits/select").send({ id: 2 })).status,
+    ).toBe(401);
     const login = await request(app)
       .post("/api/teacher/login")
       .send({ code: config.teacherAccessCode });
     const token = login.body.token;
+    const choose = (id) =>
+      request(app)
+        .post("/api/credits/select")
+        .auth(token, { type: "bearer" })
+        .send({ id });
+    expect((await choose(3)).body.activeSlot).toBe(3);
+    expect((await choose("1")).status).toBe(400);
+    expect((await choose(1)).body.activeSlot).toBe(1);
     const result = await request(app)
       .post("/api/generate-career-image")
       .auth(token, { type: "bearer" })
@@ -138,6 +197,10 @@ describe("Số dư và chuyển tài khoản — không gọi WaveSpeed thật",
       .auth(token, { type: "bearer" });
     expect(balance.body.activeSlot).toBe(2);
     expect(balance.body.slots[0].balance).toBe(0.06);
+    const blocked = await choose(1);
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.code).toBe("API_SLOT_LOCKED");
+    expect((await choose(3)).body.activeSlot).toBe(3);
     expect(balance.text).not.toContain("secret");
     expect(generate).toHaveBeenCalledTimes(1);
   });
