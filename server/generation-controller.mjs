@@ -7,7 +7,11 @@ import { imageMode } from "./image-modes.mjs";
 
 export function createGenerationController(
   config,
-  { generate = createImageProvider(config), now = () => new Date() } = {},
+  {
+    generate = createImageProvider(config),
+    now = () => new Date(),
+    credits,
+  } = {},
 ) {
   const jobs = new Map(); // Opaque capability token -> phase only, no images, names or prompts.
   const records = []; // Bounded in-memory operational metrics, without identifying data.
@@ -100,6 +104,7 @@ export function createGenerationController(
     };
     res.on("close", disconnect);
     let image;
+    let lease;
     try {
       try {
         image = await prepareImage(req.file.buffer);
@@ -117,9 +122,15 @@ export function createGenerationController(
       };
       if (controller.signal.aborted)
         throw Object.assign(new Error("Aborted"), { name: "AbortError" });
-      attempts++;
       job.phase = "submitting";
+      const cost = config.modePrices?.[mode] ?? selectedMode.price;
+      if (config.provider !== "mock" && credits)
+        lease = await credits.reserve(cost);
+      if (controller.signal.aborted)
+        throw Object.assign(new Error("Aborted"), { name: "AbortError" });
+      attempts++;
       const result = await generate({
+        apiKey: lease?.key,
         mode,
         image,
         mimeType: "image/png",
@@ -129,7 +140,6 @@ export function createGenerationController(
         signal: controller.signal,
         onPhase,
       });
-      if (res.destroyed) return;
       job.phase = "receiving";
       let png;
       try {
@@ -140,6 +150,8 @@ export function createGenerationController(
         });
       }
       const isMock = config.provider === "mock";
+      lease?.settle(true);
+      if (res.destroyed) return;
       const estimatedCostUsd = isMock
         ? 0
         : (config.modePrices?.[mode] ?? selectedMode.price);
@@ -160,6 +172,7 @@ export function createGenerationController(
       );
       res.type("image/png").send(png);
     } catch (error) {
+      lease?.settle(false, error);
       job.phase = "error";
       records.push({
         provider: config.provider,
@@ -172,6 +185,7 @@ export function createGenerationController(
       if (records.length > 100) records.shift();
       if (!res.destroyed) failure(res, ...providerError(error));
     } finally {
+      lease?.settle(false);
       active = false;
       clearTimeout(timer);
       res.off("close", disconnect);

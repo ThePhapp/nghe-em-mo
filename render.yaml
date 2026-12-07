@@ -33,3 +33,15 @@ services:
         value: "0.06"
       - key: AI_FAST_PRICE_USD
         value: "0.02"
+      - key: WAVESPEED_API_KEY2
+        sync: false
+      - key: WAVESPEED_API_KEY3
+        sync: false
+      - key: WAVESPEED_INITIAL_BALANCE
+        value: "0.577"
+      - key: WAVESPEED_INITIAL_BALANCE2
+        value: "1"
+      - key: WAVESPEED_INITIAL_BALANCE3
+        value: "1"
+      - key: WAVESPEED_CREDIT_THRESHOLD
+        value: "0.1"

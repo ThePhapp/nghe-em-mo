@@ -6,6 +6,7 @@ import { failure } from "./errors.mjs";
 import { createGenerationController } from "./generation-controller.mjs";
 import { createTeacherAccess } from "./teacher-access.mjs";
 import { createPhotoTransfer } from "./photo-transfer.mjs";
+import { createCreditPool } from "./credit-pool.mjs";
 
 export function createApp(config, dependencies = {}) {
   const app = express();
@@ -19,7 +20,14 @@ export function createApp(config, dependencies = {}) {
     res.set("Access-Control-Allow-Origin", "*");
     res.json({ ok: true, status: "ok" });
   });
-  const controller = createGenerationController(config, dependencies);
+  const credits =
+    dependencies.credits ||
+    createCreditPool(config, dependencies.creditDependencies);
+  const controller = createGenerationController(config, {
+    ...dependencies,
+    credits:
+      dependencies.generate && !dependencies.credits ? undefined : credits,
+  });
   const access = createTeacherAccess(config, dependencies);
   const transfer = createPhotoTransfer(dependencies);
   app.locals.generationRecords = controller.records;
@@ -106,6 +114,12 @@ export function createApp(config, dependencies = {}) {
   );
   app.get("/api/teacher/session", access.requireSession, (req, res) =>
     res.json({ expiresAt: req.teacherExpiresAt }),
+  );
+  app.get("/api/credits", access.requireSession, (_req, res) =>
+    res.json(credits.snapshot()),
+  );
+  app.post("/api/credits/refresh", access.requireSession, async (_req, res) =>
+    res.json(await credits.refresh()),
   );
   app.post(
     "/api/teacher/logout",

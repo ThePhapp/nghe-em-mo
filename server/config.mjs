@@ -69,6 +69,23 @@ export function readConfig(env = process.env) {
   if (unitPrice !== null && (!Number.isFinite(unitPrice) || unitPrice < 0))
     throw new Error("AI_STANDARD_PRICE_USD không hợp lệ.");
   const priceUnit = "image";
+  const apiKeys = [
+    env.WAVESPEED_API_KEY,
+    env.WAVESPEED_API_KEY2,
+    env.WAVESPEED_API_KEY3,
+  ].map((v) => (v || "").trim());
+  const initialBalances = [
+    env.WAVESPEED_INITIAL_BALANCE ?? "0.577",
+    env.WAVESPEED_INITIAL_BALANCE2 ?? "1",
+    env.WAVESPEED_INITIAL_BALANCE3 ?? "1",
+  ].map(Number);
+  const creditThreshold = Number(env.WAVESPEED_CREDIT_THRESHOLD ?? "0.1");
+  if (
+    initialBalances.some((v) => !Number.isFinite(v) || v < 0) ||
+    !Number.isFinite(creditThreshold) ||
+    creditThreshold < 0
+  )
+    throw new Error("Cấu hình số dư WaveSpeed không hợp lệ.");
   const teacherAccessCode = env.TEACHER_ACCESS_CODE || "";
   if (
     teacherAccessCode &&
@@ -86,7 +103,10 @@ export function readConfig(env = process.env) {
     unitPrice,
     modePrices: { standard: unitPrice, fast: fastPrice },
     priceUnit,
-    apiKey: (env.WAVESPEED_API_KEY || "").trim(),
+    apiKey: apiKeys.find(Boolean) || "",
+    apiKeys,
+    initialBalances,
+    creditThreshold,
     host:
       env.API_HOST ||
       (env.PORT || env.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1"),

@@ -2,7 +2,12 @@ import sharp from "sharp";
 import { createWaveSpeedGenerator } from "./wavespeed-service.mjs";
 
 export function createImageProvider(config) {
-  if (config.provider === "wavespeed") return createWaveSpeedGenerator(config);
+  if (config.provider === "wavespeed")
+    return (input) =>
+      createWaveSpeedGenerator({
+        ...config,
+        apiKey: input.apiKey || config.apiKey,
+      })(input);
   return async ({ image, onPhase = () => {} }) => {
     onPhase("receiving");
     const label = Buffer.from(
